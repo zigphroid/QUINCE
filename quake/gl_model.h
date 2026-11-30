@@ -129,32 +129,28 @@ typedef struct glpoly_s
 
 typedef struct msurface_s
 {
+// QUINCE (M5 PR 2): the fields a frame reads first, together, in the
+// struct's first four 8-byte lines, and the rest after them; id's order
+// put them across all eleven. The size is id's 88, so the hunk is the
+// same (lib/qxipmap.c, docs/XIPMODEL.md, docs/LOG.md 2026-11-30).
 	int			visframe;		// should be drawn when node is crossed
-
-	mplane_t	*plane;
 	int			flags;
-
-	int			firstedge;	// look up in model->surfedges[], negative numbers
-	int			numedges;	// are backwards edges
-	
-	short		texturemins[2];
-	short		extents[2];
-
-	int			light_s, light_t;	// gl lightmap coordinates
-
-	glpoly_t	*polys;				// multiple if warped
-	struct	msurface_s	*texturechain;
-
 	mtexinfo_t	*texinfo;
-	
-// lighting info
-	int			dlightframe;
-	int			dlightbits;
-
+	struct	msurface_s	*texturechain;
+	glpoly_t	*polys;				// multiple if warped
 	int			lightmaptexturenum;
+	int			dlightframe;
 	byte		styles[MAXLIGHTMAPS];
+// lighting info
 	int			cached_light[MAXLIGHTMAPS];	// values currently used in lightmap
 	qboolean	cached_dlight;				// true if dynamic light in cache
+	int			light_s, light_t;	// gl lightmap coordinates
+	mplane_t	*plane;
+	int			dlightbits;
+	short		texturemins[2];
+	short		extents[2];
+	int			firstedge;	// look up in model->surfedges[], negative numbers
+	int			numedges;	// are backwards edges
 	byte		*samples;		// [numstyles*surfsize]
 } msurface_t;
 

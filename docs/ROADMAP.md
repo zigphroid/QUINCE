@@ -167,9 +167,9 @@ work allows.
 - PR 1: the model in the repo, `make xip-model`: our own QEMU plugin,
   counting the timed frames only, with the misses by data and by
   function, and what-ifs with a region in SRAM.
-- PR 2: the hot fields first: `msurface_t`, `entity_t` and
-  `particle_t` reordered, sizes unchanged. A scratch try of
-  `msurface_t` alone cut the read misses 4%.
+- PR 2: the hot fields first: `msurface_t` and `entity_t` reordered,
+  sizes unchanged (`particle_t` reads every field, so it stays). In
+  the model, demo1's read misses fall 6.2%.
 - PR 3: slimmer polygons: only xyz kept in PSRAM, the texture and
   lightmap coordinates made at draw time into SRAM with the load's own
   float expressions, so the same bits.
