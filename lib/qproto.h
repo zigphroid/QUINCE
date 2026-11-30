@@ -69,5 +69,8 @@ qboolean VID_Is8bit(void);
 void RotatePointAroundVector(vec3_t dst, const vec3_t dir, const vec3_t point, float degrees);
 /* view.c */
 void V_CalcBlend(void);
+/* lib/qbench.c: where a timedemo's timed frames begin (M5,
+ * docs/XIPMODEL.md); cl_demo.c calls it (QUINCE:) */
+void qbench_frames_begin(void);
 
 #endif

@@ -103,7 +103,7 @@ CANNER_FLAGS ?=
 # or build/heat/ or build/gcc/'s (below).
 QUINCE_JAM ?= $(BUILD)/$(NAME).JAM
 
-.PHONY: FORCE all app heat gcc test test-builds quake-host test-quake test-builtins test-float test-trigraphs pb-frames sim-bench page-check sim-kernel sim-smoke sim send dist os pin clean
+.PHONY: FORCE all app heat gcc test test-builds quake-host test-quake test-builtins test-float test-trigraphs pb-frames sim-bench xip-model page-check sim-kernel sim-smoke sim send dist os pin clean
 all: app $(BUILD)/pbmodel.jo $(BUILD)/pbdecode.jo
 app: $(BUILD)/$(NAME).JAM
 
@@ -151,8 +151,10 @@ page-check:
 # range, NaN included, which x86 and the board's VCVT answer differently.
 HOST_SAN ?= -fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=undefined,float-cast-overflow \
             -fno-omit-frame-pointer
-test: $(BUILD)/test_quince $(BUILD)/test_pbmodel test-quake test-builtins test-float test-builds test-trigraphs
+test: $(BUILD)/test_quince $(BUILD)/test_pbmodel $(BUILD)/test_xipmodel test-quake test-builtins test-float test-builds test-trigraphs
 	$(BUILD)/test_quince
+	$(BUILD)/test_xipmodel
+	$(PYTHON) tests/test_xipmodel.py
 	$(PYTHON) tests/pbcheck.py --self-test
 	@mkdir -p $(BUILD)/pbmodel
 	$(BUILD)/test_pbmodel $(BUILD)/pbmodel/scene.png
@@ -216,6 +218,12 @@ $(BUILD)/test_quince: tests/test_quince.c $(CORE) $(wildcard lib/*.h) Makefile
 	@mkdir -p $(BUILD)
 	$(HOSTCC) -std=c11 -g -O1 -Wall -Wextra -Werror -I lib $(HOST_SAN) \
 	    -o $@ tests/test_quince.c $(CORE) -lm
+
+# make xip-model's plugin's cache, without QEMU (tests/test_xipmodel.c
+# includes tools/xipmodel.c), and its report's folding (tests/test_xipmodel.py).
+$(BUILD)/test_xipmodel: tests/test_xipmodel.c tools/xipmodel.c Makefile
+	@mkdir -p $(BUILD)
+	$(HOSTCC) -std=c11 -g -O1 -Wall -Wextra -Werror $(HOST_SAN) -o $@ tests/test_xipmodel.c
 
 # The triangle engine's C model (lib/pbmodel.c, docs/PB3D.md) held to its
 # rules, and its decoder of lib/pb3d.h's words (lib/pbdecode.c), and a
@@ -335,6 +343,43 @@ sim-smoke: $(QUINCE_JAM) $(JARCARD) sim-kernel
 sim-bench: $(QUINCE_JAM) $(JARCARD) sim-kernel
 	@test -f "$(QUINCE_PAK)" || { echo "sim-bench: set QUINCE_PAK to the shareware id1/pak0.pak"; exit 1; }
 	$(PYTHON) tools/simbench.py --root $(PECTIN_ROOT) --app $< --pak "$(QUINCE_PAK)" --work $(BUILD)/simbench
+
+# M5: demo1's timed frames through the XIP cache model (docs/XIPMODEL.md):
+# which PSRAM data misses the cache, by data and by function, and what a
+# region in SRAM would save. tools/xipmodel.c is a plugin for SIMMER's
+# QEMU; the .JAM is CANNER's build with -DQUINCE_XIPMAP, which prints
+# where Quake's data sits after the timedemo (lib/qxipmap.c); the board's
+# kernel map places the kernel's code as on the board. About a minute a
+# run. XIP_SRAM="surfaces nodes+planes" adds those what-ifs to the run
+# (names from the report's first table), XIP_DEMO another demo.
+# Not in make test: it needs the pak.
+XIP_DIR  := $(BUILD)/xipmodel
+XIP_DEMO ?= DEMO1
+XIP_SRAM ?=
+QEMU_PLUGIN_H := $(PECTIN_ROOT)/simmer/qemu/src/include/plugins
+$(XIP_DIR)/xipmodel.so: tools/xipmodel.c Makefile
+	@test -f $(QEMU_PLUGIN_H)/qemu-plugin.h || \
+	    { echo "xip-model: no SIMMER QEMU source: make -C $(PECTIN_ROOT) sim-qemu"; exit 1; }
+	@mkdir -p $(dir $@)
+	$(HOSTCC) -std=c11 -O2 -g -Wall -Wextra -Werror -fPIC -shared -I $(QEMU_PLUGIN_H) \
+	    $$(pkg-config --cflags glib-2.0) -o $@ tools/xipmodel.c $$(pkg-config --libs glib-2.0) \
+	    $$(test "$$(uname -s)" = Darwin && echo -Wl,-undefined,dynamic_lookup)
+$(XIP_DIR)/$(NAME).JAM: $(SRC) $(CORE) $(QUAKE_BOARD) lib/qxipmap.c $(wildcard lib/*.h quake/*.h quince/libc/*.h) \
+                        $(PAGE) $(VERB) $(PRF) $(LIB) $(SDKLIB) $(SDK)/pectin.h $(CANNER) Makefile
+	@mkdir -p $(dir $@)
+	$(CANNER) $(QUAKE_INC) -DQUINCE_XIPMAP -I $(SDK) -I lib $(CANNER_FLAGS) -stack $(STACK) -page $(PAGE) \
+	    -verb $(VERB) $(if $(PRF),-pref $(PRF)) -o $@ $(SRC) $(CORE) $(QUAKE_BOARD) lib/qxipmap.c $(LIB) $(SDKLIB)
+xip-model: $(XIP_DIR)/$(NAME).JAM $(XIP_DIR)/xipmodel.so $(JARCARD) sim-kernel
+	@test -f "$(QUINCE_PAK)" || { echo "xip-model: set QUINCE_PAK to the shareware id1/pak0.pak"; exit 1; }
+	@$(MAKE) -s --no-print-directory -C $(PECTIN_ROOT) build/pectinos.elf > $(XIP_DIR)/kernel.log 2>&1 || \
+	    { tail -20 $(XIP_DIR)/kernel.log; echo "xip-model: the board's kernel didn't build"; exit 1; }
+	$(PYTHON) tools/xipmodel.py layout $(PECTIN_ROOT)/build/sim/pectinos.map $(PECTIN_ROOT)/build/pectinos.map \
+	    $(XIP_DIR)/board.layout
+	$(PYTHON) tools/xipmodel.py run --root $(PECTIN_ROOT) --jam $(XIP_DIR)/$(NAME).JAM --pak "$(QUINCE_PAK)" \
+	    --plugin $(abspath $(XIP_DIR)/xipmodel.so) --layout $(XIP_DIR)/board.layout --work $(XIP_DIR) \
+	    --demo $(XIP_DEMO) $(foreach v,$(XIP_SRAM),--sram $(v))
+	$(PYTHON) tools/xipmodel.py report --root $(PECTIN_ROOT) --jam $(XIP_DIR)/$(NAME).JAM --work $(XIP_DIR) \
+	    | tee $(XIP_DIR)/report.txt
 
 # M1 PR 3's two other builds, timed on the board beside the plain one.
 # Each is still QUINCE.JAM, in a directory of its own, so sim-smoke,
