@@ -213,5 +213,5 @@ the world (all of them, as planned, made some frames worse:
 `docs/LOG.md`), so the world's
 pixels behind them fail the depth test instead of being drawn over. PB
 gains once it tests depth before the texel fetch and skips 8 x 8 blocks
-behind the stored depth, which is asked for on zigphroid/pectinos. A depth
+behind the stored depth, which is asked for in zigphroid/pectinos#3119. A depth
 bound sent with each batch, and a depth-only first pass, were turned down.

@@ -1332,7 +1332,10 @@ batch in the demos' dumps with what drew it and drew them through
   can't change with order, so today's PB saves only the writes. With 8 x 8
   blocks skipped behind the stored depth, PB could skip 23% of what
   demo1 covers (41% in the five slow frames), against 21% and 32% in the
-  old order: asked of pectinos.
+  old order: asked of pectinos
+  (zigphroid/pectinos#3119). The limit beats drawing every brush
+  entity first there (24% and 37%): the far ones the world hides fail
+  depth in whole blocks when drawn after it.
 - **Why 128 units, not every brush entity.** The plan Jacob OKed drew
   them all first. A brush entity across the room is as often behind the
   world as in front of it, and drawn first it is drawn and then drawn
