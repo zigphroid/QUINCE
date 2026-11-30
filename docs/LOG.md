@@ -1333,3 +1333,7 @@ lines.
   enters reads nearly all of it. PR 4 makes nodes smaller instead.
 - **Checks:** PB's words are the same: test-quake's gates (demo1 on the
   fixed clock, e1m1, every map) and sim-bench's e1m1 checksum.
+- **On the board** (one boot of PectinOS 86e4a6e, CANNER's builds at
+  the pin, two samples each, alternating with main e038fed): demo1 28.15
+  to 27.65 ms a frame (-1.8%), e1m1 22.4 to 22.0 (-1.8%). e1m1's
+  checksum held in every run.

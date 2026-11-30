@@ -169,7 +169,8 @@ work allows.
   function, and what-ifs with a region in SRAM.
 - PR 2: the hot fields first: `msurface_t` and `entity_t` reordered,
   sizes unchanged (`particle_t` reads every field, so it stays). In
-  the model, demo1's read misses fall 6.2%.
+  the model, demo1's read misses fall 6.2%; on the board CANNER's demo1
+  is 28.15 to 27.65 ms a frame and e1m1 22.4 to 22.0.
 - PR 3: slimmer polygons: only xyz kept in PSRAM, the texture and
   lightmap coordinates made at draw time into SRAM with the load's own
   float expressions, so the same bits.
