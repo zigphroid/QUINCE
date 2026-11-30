@@ -1303,3 +1303,37 @@ which of Quake's data misses, and makes the frame touch less of it
   folding.
 - **Alternatives:** a patch to pectinos's plugin (read-only from here);
   THERMO's samples (they say where time goes, not which data missed).
+
+## 2026-11-30: M5 PR 2, the hot fields first
+
+`msurface_t` and `entity_t` have their fields reordered (`QUINCE:` in
+`quake/gl_model.h` and `quake/render.h`), with their sizes unchanged
+(88 and 184 bytes; `lib/qbench.c` holds the board's sizes). An 8-byte
+line is what a miss fills, so fields a frame reads together should share
+lines.
+
+- **Surfaces.** A frame reads `visframe`, `flags`, `texinfo`,
+  `texturechain`, `polys`, `lightmaptexturenum`, `dlightframe` and
+  `styles` of each surface it reaches (`R_RecursiveWorldNode`,
+  `R_RenderDynamicLightmaps`). In id's order they were spread over
+  eleven lines; now they fill the first four, with `cached_light` and
+  `cached_dlight` next.
+- **Entities.** `CL_RelinkEntities` reads `model`, `forcelink` and
+  `msgtime` of every entity up to `cl.num_entities`, in use or not.
+  Those were three lines apart and now share the first two. The
+  baseline, which only a message reads, goes last.
+- **make xip-model, demo1:** read misses 12.46 M to 11.69 M (-6.2%),
+  surfaces -21%, entities -29%; 1,163 to 1,106 Mcycles (-4.9%), about
+  0.4 ms a frame in the model's cycles.
+- **Not done:** `particle_t` (in the plan) and `mnode_t`. A particle's
+  draw and move read all seven of its fields, so no order touches fewer
+  lines. Padding it to 48 bytes would grow the hunk, which moves the
+  model cache's thrash on three maps (#60's gotcha). A scratch try
+  moving the node's `parent` back changed nothing: a node the walk
+  enters reads nearly all of it. PR 4 makes nodes smaller instead.
+- **Checks:** PB's words are the same: test-quake's gates (demo1 on the
+  fixed clock, e1m1, every map) and sim-bench's e1m1 checksum.
+- **On the board** (one boot of PectinOS 86e4a6e, CANNER's builds at
+  the pin, two samples each, alternating with main e038fed): demo1 28.15
+  to 27.65 ms a frame (-1.8%), e1m1 22.4 to 22.0 (-1.8%). e1m1's
+  checksum held in every run.

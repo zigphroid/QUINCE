@@ -38,19 +38,18 @@ typedef struct efrag_s
 
 typedef struct entity_s
 {
+// QUINCE (M5 PR 2): what CL_RelinkEntities reads of every entity, in use
+// or not (model, forcelink, msgtime), in the first two 8-byte lines, then
+// what it and the renderer read of one in use, and the baseline, which
+// only a message reads, last; id's order spread the first three over
+// three lines. The size is id's 184 (docs/LOG.md 2026-11-30).
+	struct model_s			*model;			// NULL = no model
 	qboolean				forcelink;		// model changed
-
-	int						update_type;
-
-	entity_state_t			baseline;		// to fill in defaults in updates
-
 	double					msgtime;		// time of last update
-	vec3_t					msg_origins[2];	// last two updates (0 is newest)	
+	vec3_t					msg_origins[2];	// last two updates (0 is newest)
 	vec3_t					origin;
 	vec3_t					msg_angles[2];	// last two updates (0 is newest)
-	vec3_t					angles;	
-	struct model_s			*model;			// NULL = no model
-	struct efrag_s			*efrag;			// linked list of efrags
+	vec3_t					angles;
 	int						frame;
 	float					syncbase;		// for client-side animations
 	byte					*colormap;
@@ -58,15 +57,19 @@ typedef struct entity_s
 	int						skinnum;		// for Alias models
 	int						visframe;		// last frame this entity was
 											//  found in an active leaf
-											
+
 	int						dlightframe;	// dynamic lighting
 	int						dlightbits;
-	
+
 // FIXME: could turn these into a union
 	int						trivial_accept;
+	struct efrag_s			*efrag;			// linked list of efrags
 	struct mnode_s			*topnode;		// for bmodels, first world node
 											//  that splits bmodel, or NULL if
 											//  not split
+	int						update_type;
+
+	entity_state_t			baseline;		// to fill in defaults in updates
 } entity_t;
 
 // !!! if this is changed, it must be changed in asm_draw.h too !!!

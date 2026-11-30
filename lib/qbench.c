@@ -78,6 +78,14 @@ static void print_counts(const char *what, int frames, double seconds)
 	printf("%s: checksum %u\n", what, (unsigned)pbgl_checksum());
 }
 
+/* M5 PR 2 reordered msurface_t's and entity_t's fields (quake/gl_model.h,
+ * quake/render.h, QUINCE:) and kept their sizes, so the hunk and the
+ * PSRAM statics are where they were: the board's sizes, held here. */
+#ifdef QUINCE_BOARD
+typedef char qbench_msurface_size[sizeof(msurface_t) == 88 ? 1 : -1];
+typedef char qbench_entity_size[sizeof(entity_t) == 184 ? 1 : -1];
+#endif
+
 /* The timed frames begin: cl_demo.c calls this where Quake takes
  * td_starttime, the second frame of the demo, after the load. It does
  * nothing but count; it is a function so that tools/xipmodel.c can open
