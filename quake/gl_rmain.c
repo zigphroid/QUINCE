@@ -609,6 +609,70 @@ void R_DrawAliasModel (entity_t *e)
 R_DrawEntitiesOnList
 =============
 */
+// QUINCE: the brush entities (doors, lifts, platforms) are drawn before
+// the world, nearest first, and the gun before them (docs/LOG.md
+// 2026-11-30, "Brush entities and the gun before the world"). The world's
+// walk is already near to far, so drawn after them its pixels behind them
+// fail the depth test instead of being drawn and then drawn over: PB
+// writes fewer pixels now, and can skip the hidden ones once it tests
+// depth early. r_brushfirst is how many of cl_visedicts were in the list
+// then; a brush entity the world's walk adds after (a static one, from
+// R_StoreEfrags) is drawn below, as before.
+static int r_brushfirst;
+static entity_t *r_brushents[MAX_VISEDICTS];
+
+// QUINCE: the square of the distance from the eye to the entity's box,
+// the box R_DrawBrushModel culls by: 0 inside it.
+static float R_BrushDist2 (entity_t *e)
+{
+	int		i;
+	float	lo, hi, d, sum;
+	model_t	*m = e->model;
+	qboolean rotated = e->angles[0] || e->angles[1] || e->angles[2];
+
+	sum = 0;
+	for (i=0 ; i<3 ; i++)
+	{
+		lo = e->origin[i] + (rotated ? -m->radius : m->mins[i]);
+		hi = e->origin[i] + (rotated ? m->radius : m->maxs[i]);
+		d = 0;
+		if (r_refdef.vieworg[i] < lo)
+			d = lo - r_refdef.vieworg[i];
+		else if (r_refdef.vieworg[i] > hi)
+			d = r_refdef.vieworg[i] - hi;
+		sum += d * d;
+	}
+	return sum;
+}
+
+// QUINCE: the brush entities in the list now, nearest first. An
+// insertion sort, the distances worked out as it goes: a frame has a
+// few brush entities, not hundreds.
+static void R_DrawBrushEntitiesFirst (void)
+{
+	int		i, j, n;
+	entity_t	*e;
+	float	k;
+
+	r_brushfirst = cl_numvisedicts;
+	if (!r_drawentities.value)
+		return;
+	n = 0;
+	for (i=0 ; i<cl_numvisedicts ; i++)
+	{
+		e = cl_visedicts[i];
+		if (e->model->type != mod_brush)
+			continue;
+		k = R_BrushDist2 (e);
+		for (j = n ; j > 0 && R_BrushDist2 (r_brushents[j-1]) > k ; j--)
+			r_brushents[j] = r_brushents[j-1];
+		r_brushents[j] = e;
+		n++;
+	}
+	for (i=0 ; i<n ; i++)
+		R_DrawBrushModel (r_brushents[i]);
+}
+
 void R_DrawEntitiesOnList (void)
 {
 	int		i;
@@ -628,7 +692,8 @@ void R_DrawEntitiesOnList (void)
 			break;
 
 		case mod_brush:
-			R_DrawBrushModel (currententity);
+			if (i >= r_brushfirst)	// QUINCE: the rest went first
+				R_DrawBrushModel (currententity);
 			break;
 
 		default:
@@ -967,6 +1032,13 @@ void R_RenderScene (void)
 
 	R_MarkLeaves ();	// done here so we know if we're in water
 
+	// QUINCE: the gun, then the brush entities, before the world (above
+	// R_DrawEntitiesOnList). The gun was R_RenderView's, after the
+	// scene; a mirror's scene has none, as before.
+	if (!mirror)
+		R_DrawViewModel ();
+	R_DrawBrushEntitiesFirst ();
+
 	R_DrawWorld ();		// adds static entities to the list
 
 	S_ExtraUpdate ();	// don't let sound get messed up if going slow
@@ -1148,8 +1220,7 @@ void R_RenderView (void)
 	glEnable(GL_FOG);
 ********************************************/
 
-	R_RenderScene ();
-	R_DrawViewModel ();
+	R_RenderScene ();	// QUINCE: which draws the gun first now
 	R_DrawWaterSurfaces ();
 
 //  More fog right here :)

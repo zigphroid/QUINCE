@@ -1303,3 +1303,42 @@ which of Quake's data misses, and makes the frame touch less of it
   folding.
 - **Alternatives:** a patch to pectinos's plugin (read-only from here);
   THERMO's samples (they say where time goes, not which data missed).
+
+## 2026-11-30: brush entities and the gun before the world
+
+PB's engine spends about 3 clocks on every pixel a triangle covers, drawn
+or not, and DEMO1T's slowest frames cover 1.7 to 2.2 screens. The PB 3D
+thread asked what QUINCE could change so that drawing front to back pays.
+The study (`quince/front-to-back/` in the project's files) tagged each
+batch in demo1's dump with what drew it and drew them through
+`lib/pbmodel.c`.
+
+- **The world is already front to back.** With `gl_texsort` 0 the BSP
+  walk draws the near side first, and the world's drawn pixels equal its
+  view area in every frame: it never draws over itself. What it covers
+  beyond that fails depth (hidden walls in the PVS: 0.27 screens a frame,
+  0.50 in the slow ones).
+- **What draws over the world comes after it:** brush entities (doors,
+  lifts, platforms), the gun and the 2D. In frame 867 a brush entity covering
+  64% of the screen was drawn over 0.69 screens the world had drawn.
+- **Decision:** the gun first, then the brush entities nearest first (by
+  the distance to the box `R_DrawBrushModel` culls by), then the world
+  (`QUINCE:` in `gl_rmain.c`). A brush entity the world's walk adds (a
+  static one) is still drawn after it. In frames 62 to 1019, drawn falls
+  from 0.98 screens a frame to 0.93; in the 20 most covered, from 1.31 to
+  1.02; in frame 867, from 1.50 to 0.87. Covered can't change with order,
+  so today's PB saves only the writes. With 8 x 8 blocks skipped behind
+  the stored depth, PB could skip 24% of what's covered (37% in the slow
+  frames), against 21% and 32% in the old order: asked of pectinos.
+- **Cost:** the pictures are the same but for pixels at equal depth (0 to
+  21 a frame). The command words change: e1m1's checksum is 3230088159,
+  demo1's fixed-clock words 14175901 (570 more state-changing words
+  from the new order) with checksum 3917619917, and 36 lightmap updates
+  (75,648 bytes), one more than before (inferred: a lightmap block a
+  brush entity and the world share is now sent once for each). The sort is an insertion
+  sort over a frame's few brush entities, a 1 KB array in `.bss`.
+- **Alternatives:** sorting every entity near to far (the alias models
+  changed nothing measurable); a nearest depth sent with each batch for
+  PB to test (it rejects less than PB testing each triangle from its own
+  vertices, so it isn't worth a new command); a depth-only first pass
+  (twice the pixels on today's PB).
