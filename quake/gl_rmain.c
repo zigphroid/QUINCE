@@ -609,16 +609,19 @@ void R_DrawAliasModel (entity_t *e)
 R_DrawEntitiesOnList
 =============
 */
-// QUINCE: the brush entities (doors, lifts, platforms) are drawn before
-// the world, nearest first, and the gun before them (docs/LOG.md
-// 2026-11-30, "Brush entities and the gun before the world"). The world's
-// walk is already near to far, so drawn after them its pixels behind them
-// fail the depth test instead of being drawn and then drawn over: PB
-// writes fewer pixels now, and can skip the hidden ones once it tests
-// depth early. r_brushfirst is how many of cl_visedicts were in the list
-// then; a brush entity the world's walk adds after (a static one, from
-// R_StoreEfrags) is drawn below, as before.
-static int r_brushfirst;
+// QUINCE: the brush entities near the eye (a door or lift you stand at
+// or on) are drawn before the world, nearest first, and the gun before
+// them (docs/LOG.md 2026-11-30, "Near brush entities and the gun before
+// the world"). The world's walk is already near to far, so drawn after
+// them its pixels behind them fail the depth test instead of being drawn
+// and then drawn over: PB writes fewer pixels now, and can skip the
+// hidden ones once it tests depth early. A brush entity farther off is
+// as often behind the world as in front of it, so it stays after the
+// world, as before: drawn first, every one in a frame where the world
+// hid them was drawn and then drawn over instead (DEMO3's 20 most
+// covered frames drew more, not less).
+#define R_BRUSHFIRST_DIST	128	// world units from the eye to its box
+static int r_nbrushents;		// how many of r_brushents went first
 static entity_t *r_brushents[MAX_VISEDICTS];
 
 // QUINCE: the square of the distance from the eye to the entity's box,
@@ -645,16 +648,17 @@ static float R_BrushDist2 (entity_t *e)
 	return sum;
 }
 
-// QUINCE: the brush entities in the list now, nearest first. An
+// QUINCE: the near brush entities in the list now, nearest first. An
 // insertion sort, the distances worked out as it goes: a frame has a
-// few brush entities, not hundreds.
+// few, not hundreds. One the world's walk adds later (a static one,
+// from R_StoreEfrags) isn't in the list yet, so it goes after the world.
 static void R_DrawBrushEntitiesFirst (void)
 {
 	int		i, j, n;
 	entity_t	*e;
 	float	k;
 
-	r_brushfirst = cl_numvisedicts;
+	r_nbrushents = 0;
 	if (!r_drawentities.value)
 		return;
 	n = 0;
@@ -664,13 +668,27 @@ static void R_DrawBrushEntitiesFirst (void)
 		if (e->model->type != mod_brush)
 			continue;
 		k = R_BrushDist2 (e);
+		if (k > R_BRUSHFIRST_DIST * R_BRUSHFIRST_DIST)
+			continue;
 		for (j = n ; j > 0 && R_BrushDist2 (r_brushents[j-1]) > k ; j--)
 			r_brushents[j] = r_brushents[j-1];
 		r_brushents[j] = e;
 		n++;
 	}
+	r_nbrushents = n;
 	for (i=0 ; i<n ; i++)
 		R_DrawBrushModel (r_brushents[i]);
+}
+
+// QUINCE: whether R_DrawBrushEntitiesFirst drew it this frame.
+static qboolean R_BrushDrawnFirst (entity_t *e)
+{
+	int		i;
+
+	for (i=0 ; i<r_nbrushents ; i++)
+		if (r_brushents[i] == e)
+			return true;
+	return false;
 }
 
 void R_DrawEntitiesOnList (void)
@@ -692,7 +710,7 @@ void R_DrawEntitiesOnList (void)
 			break;
 
 		case mod_brush:
-			if (i >= r_brushfirst)	// QUINCE: the rest went first
+			if (!R_BrushDrawnFirst (currententity))	// QUINCE: above
 				R_DrawBrushModel (currententity);
 			break;
 
@@ -1032,7 +1050,7 @@ void R_RenderScene (void)
 
 	R_MarkLeaves ();	// done here so we know if we're in water
 
-	// QUINCE: the gun, then the brush entities, before the world (above
+	// QUINCE: the gun, then the near brush entities, before the world (above
 	// R_DrawEntitiesOnList). The gun was R_RenderView's, after the
 	// scene; a mirror's scene has none, as before.
 	if (!mirror)

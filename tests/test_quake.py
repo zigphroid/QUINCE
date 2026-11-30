@@ -30,8 +30,8 @@ SERVER_FRAMES = 300
 # since M4 PR 5 left the world's polygons off the screen out (the words
 # sent are the same).
 SERVER_TOTALS = (183776, 351952)   # triangles, vertices
-SERVER_SENT = (2837701, 330356, 162178)   # words, vertices, triangles sent PB
-SERVER_CHECKSUM = 3230088159   # of every word: the same commands, word for word
+SERVER_SENT = (2838601, 330356, 162178)   # words, vertices, triangles sent PB
+SERVER_CHECKSUM = 2403987078   # of every word: the same commands, word for word
 # ...and where those frames leave the game (lib/qbench.c's print_state).
 # Since M3 the PC rounds floats as the board does (the Makefile's QHOST_CC),
 # so CANNER's build on SIMMER must print these too (tools/simbench.py).
@@ -41,9 +41,9 @@ DUMP_FRAMES = 30   # e1m1's frames written by QUINCE_PBDUMP and read back
 # words every run, so it is held too: it is the run where M4 PR 5's cull
 # leaves out surfaces whose lightmaps change, and the checksum is of the
 # command words alone, not the lightmap uploads, so those are counted.
-DEMO1_FIXED_SENT = (14175901, 1957415, 1062745)   # words, verts, tris
-DEMO1_FIXED_CHECKSUM = 3917619917
-DEMO1_FIXED_LIGHTMAPS = (36, 75648)   # updates, bytes
+DEMO1_FIXED_SENT = (14178305, 1957415, 1062745)   # words, verts, tris
+DEMO1_FIXED_CHECKSUM = 2371054405
+DEMO1_FIXED_LIGHTMAPS = (35, 74752)   # updates, bytes
 # ...drawn by the model: the CRC of every frame's picture's CRC in turn
 # (the load's frames, then the 30), and the last one's. A change to the
 # model's rules, the GL layer or Quake's drawing moves them: look at
