@@ -205,3 +205,13 @@ Step 2, the C model, planned 2026-11-12 (Jacob, all recommendations):
   the fill numbers (about 40 seconds, so not in `make test`). Drawing them found two
   gaps on the GL side, fixed here: id's `GL_Init` state, and `CLIP`, PB's
   clip rectangle, a sixth command.
+
+Front to back for PB, 2026-11-30 (Jacob, all recommendations; the study is
+`quince/front-to-back/` in the project's files). One PR: the gun, then
+the brush entities within 128 units of the eye, nearest first, go before
+the world (all of them, as planned, made some frames worse:
+`docs/LOG.md`), so the world's
+pixels behind them fail the depth test instead of being drawn over. PB
+gains once it tests depth before the texel fetch and skips 8 x 8 blocks
+behind the stored depth, which is asked for in zigphroid/pectinos#3119. A depth
+bound sent with each batch, and a depth-only first pass, were turned down.

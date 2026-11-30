@@ -1303,3 +1303,59 @@ which of Quake's data misses, and makes the frame touch less of it
   folding.
 - **Alternatives:** a patch to pectinos's plugin (read-only from here);
   THERMO's samples (they say where time goes, not which data missed).
+
+## 2026-11-30: near brush entities and the gun before the world
+
+PB's engine spends about 3 clocks on every pixel a triangle covers, drawn
+or not, and DEMO1T's slowest frames cover 1.7 to 2.2 screens. The PB 3D
+thread asked what QUINCE could change so that drawing front to back pays.
+The study (`quince/front-to-back/` in the project's files) tagged each
+batch in the demos' dumps with what drew it and drew them through
+`lib/pbmodel.c`.
+
+- **The world is already front to back.** With `gl_texsort` 0 the BSP
+  walk draws the near side first, and the world's drawn pixels equal its
+  view area in every frame: it never draws over itself. What it covers
+  beyond that fails depth (hidden walls in the PVS: 0.27 screens a frame,
+  0.50 in the slow ones).
+- **What draws over the world comes after it:** brush entities (doors,
+  lifts, platforms), the gun and the 2D. In demo1's frame 867 a brush
+  entity covering 64% of the screen was drawn over 0.69 screens the
+  world had drawn.
+- **Decision:** the gun first, then the brush entities within 128 units
+  of the eye (by the box `R_DrawBrushModel` culls by), nearest first,
+  then the world (`QUINCE:` in `gl_rmain.c`). Brush entities farther off,
+  and any the world's walk adds (static ones), are drawn after the world,
+  as before. In demo1's frames 62 to 1019, drawn falls from 0.98 screens
+  a frame to 0.94; in its 20 most covered, from 1.31 to 1.03; in frame
+  867, from 1.50 to 0.87; demo2 0.95 to 0.92, demo3 0.96 to 0.90. Covered
+  can't change with order, so today's PB saves only the writes. With 8 x 8
+  blocks skipped behind the stored depth, PB could skip 23% of what
+  demo1 covers (41% in the five slow frames), against 21% and 32% in the
+  old order: asked of pectinos
+  (zigphroid/pectinos#3119). The limit beats drawing every brush
+  entity first there (24% and 37%): the far ones the world hides fail
+  depth in whole blocks when drawn after it.
+- **Why 128 units, not every brush entity.** The plan Jacob OKed drew
+  them all first. A brush entity across the room is as often behind the
+  world as in front of it, and drawn first it is drawn and then drawn
+  over: demo1's frames 452 and 453 drew 1.07 and 1.02 screens instead of
+  0.89 and 0.91, and 191 of demo3's frames drew more, its 20 most covered
+  1.19 screens against 1.15. Within 128 units (a door or lift you stand
+  at or on), the frames drawing over 0.05 screens more are 5, 6 and 30 in
+  demos 1 to 3 (at most 0.21), against 108, 107 and 180 drawing over 0.05
+  less. 64 units missed frame 867's lift; 256 lost demo3's heavy frames.
+- **Cost:** the pictures are the same but for pixels at equal depth (0 to
+  21 a frame of the eight compared). The command words change: e1m1's
+  300 frames send 2838601 words (900 more state words) with checksum
+  2403987078, and demo1's fixed clock 14178305 (2,974 more) with checksum
+  2371054405; its lightmap updates are the same. The sort is an
+  insertion sort over a frame's few near brush entities, with a 1 KB
+  array in `.bss`.
+- **Alternatives:** sorting every entity near to far (the alias models
+  changed nothing measurable); drawing each brush entity when the world's
+  walk reaches its node (the right order, but code in the walk, the
+  frame's hottest loop); a nearest depth sent with each batch for PB to
+  test (it rejects less than PB testing each triangle from its own
+  vertices, so it isn't worth a new command); a depth-only first pass
+  (twice the pixels on today's PB).
