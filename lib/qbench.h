@@ -24,4 +24,8 @@ int qbench_parse(int argc, char **argv, struct qbench_run *run);
 struct quakeparms_s;
 void qbench_main(void *parms, struct qbench_run *run, double (*clock)(void));
 
+/* make xip-model's build only (-DQUINCE_XIPMAP, lib/qxipmap.c): print
+ * where Quake's data sits, after a timedemo, for tools/xipmodel.py. */
+void qxipmap_print(void);
+
 #endif

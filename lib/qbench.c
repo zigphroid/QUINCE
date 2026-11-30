@@ -78,6 +78,18 @@ static void print_counts(const char *what, int frames, double seconds)
 	printf("%s: checksum %u\n", what, (unsigned)pbgl_checksum());
 }
 
+/* The timed frames begin: cl_demo.c calls this where Quake takes
+ * td_starttime, the second frame of the demo, after the load. It does
+ * nothing but count; it is a function so that tools/xipmodel.c can open
+ * its window when this address runs, and CL_FinishTimeDemo's closes it
+ * (make xip-model, docs/XIPMODEL.md). CANNER inlines no function, so the
+ * call stays. */
+volatile int qbench_timed_runs;
+void qbench_frames_begin(void)
+{
+	qbench_timed_runs++;
+}
+
 static void run_timedemo(struct qbench_run *run, double (*clock)(void))
 {
 	double first = clock(), old = first, now;
@@ -99,6 +111,9 @@ static void run_timedemo(struct qbench_run *run, double (*clock)(void))
 	/* CL_FinishTimeDemo's own sums, from what it leaves behind. */
 	frames = host_framecount - cls.td_startframe - 1;
 	print_counts("timedemo", frames, realtime - cls.td_starttime);
+#ifdef QUINCE_XIPMAP
+	qxipmap_print();	/* make xip-model's build: where the data sat */
+#endif
 }
 
 /* The server's state, as a hash: each entity in use, by its number, its

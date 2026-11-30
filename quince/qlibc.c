@@ -117,7 +117,12 @@ int abs(int x)
 
 void *malloc(size_t n)
 {
-	return mem_alloc((uint32_t)(n ? n : 1));
+	void *p = mem_alloc((uint32_t)(n ? n : 1));
+#ifdef QUINCE_XIPMAP
+	/* make xip-model's build: the pool's blocks, for lib/qxipmap.c's map */
+	printf("xipmap: malloc %08x %u\n", (unsigned)p, (unsigned)n);
+#endif
+	return p;
 }
 
 void free(void *p)

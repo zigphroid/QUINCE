@@ -162,6 +162,10 @@ touches:
   flags, to compare, the menus and the selftest run from PSRAM:
   `build/gcc/`). `sim-smoke`, `sim-bench` and `send`
   take either with `QUINCE_JAM=build/heat/QUINCE.JAM`.
+- `make xip-model QUINCE_PAK=...` → demo1's timed frames through the
+  XIP cache model on SIMMER (`docs/XIPMODEL.md`): which PSRAM data
+  misses, by function, and `XIP_SRAM="surfaces ..."` what-ifs.
+  `build/xipmodel/report.txt`. Model cycles, not board timings.
 - `PECTIN_REV` pins the pectinos commit the program builds and passes
   against. The board must run the same commit's PectinOS: an older kernel
   refuses a newer CANNER's .JAM (`Not a jar. (needs a newer PectinOS)`).

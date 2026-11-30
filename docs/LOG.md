@@ -1268,3 +1268,38 @@ older; the 1.2 pin would not.
   CANNER, not at the next pin move.
 - **Next.** The pin PR to pectinos 1.2 (`v1.2` once tagged), with the
   full checks and a board run.
+
+
+## 2026-11-30: M5, the XIP cache model, and make xip-model
+
+pectinos's cache model (#2938, `tools/xip/layout.c`) ran demo1 and found
+the stalls are mostly PSRAM data reads: 12.25 M misses, about 860 of
+1,122 Mcycles. Where the kernel's code sat barely mattered. M5 asks
+which of Quake's data misses, and makes the frame touch less of it
+(Jacob, 2026-11-30, all recommendations: the plan in `docs/ROADMAP.md`).
+
+- **Our own plugin** (`tools/xipmodel.c`). pectinos's `xiplayout.py
+  evictors` names every program PC "program", and counts from an
+  instruction number to the end, load included. So QUINCE's plugin
+  keeps `layout.c`'s cache rules but counts between two program
+  addresses: `qbench_frames_begin` (new, an empty function `cl_demo.c`
+  calls where the timedemo's clock starts) and `CL_FinishTimeDemo`. It
+  keeps the misses by PSRAM line and by (PC, block). The gap is filed
+  as zigphroid/pectinos#3065.
+- **The data's names** come from the program, not the plugin:
+  `-DQUINCE_XIPMAP` builds a .JAM that prints its regions after the
+  timedemo (`lib/qxipmap.c`, and `QUINCE:` edits in `zone.c` and
+  `qlibc.c` under the same define). The shipped .JAM gains only the
+  empty call.
+- **What-ifs** with a region as SRAM run as more caches in the same run,
+  from a file of ranges: the polygons are thousands of hunk blocks.
+- **Checked:** the scratch version of this plugin, at pectinos main
+  `f354ecc2`, gave 12.45 M read misses, 0.76 M write and 1.70 M flash in
+  the timed frames, against the write-up's 12.25, 0.75 and 1.66 M for
+  its whole run from instruction 500 M. So its count was the frames
+  too. At the pin: 12.46, 0.76 and 2.04 M (the pin's kernel layout
+  differs). `tests/test_xipmodel.c` checks the cache's rules on
+  hand-made accesses, and `tests/test_xipmodel.py` the report's
+  folding.
+- **Alternatives:** a patch to pectinos's plugin (read-only from here);
+  THERMO's samples (they say where time goes, not which data missed).

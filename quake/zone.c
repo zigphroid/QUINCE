@@ -933,3 +933,36 @@ void Memory_Init (void *buf, int size)
 	Z_ClearZone (mainzone, zonesize);
 }
 
+#ifdef QUINCE_XIPMAP
+/*
+==============
+qxipmap_hunk
+
+QUINCE (M5): the hunk's blocks and the model cache's, by address, for
+make xip-model's map (lib/qxipmap.c). Hunk_Print's walk, printed as
+"xipmap: hunk:NAME LO SIZE" and "xipmap: cache:NAME LO SIZE".
+==============
+*/
+void qxipmap_hunk (void)
+{
+	hunk_t	*h, *endlow, *starthigh, *endhigh;
+	cache_system_t	*c;
+
+	h = (hunk_t *)hunk_base;
+	endlow = (hunk_t *)(hunk_base + hunk_low_used);
+	starthigh = (hunk_t *)(hunk_base + hunk_size - hunk_high_used);
+	endhigh = (hunk_t *)(hunk_base + hunk_size);
+	while (h != endhigh)
+	{
+		if (h == endlow)
+		{
+			h = starthigh;
+			continue;
+		}
+		printf ("xipmap: hunk:%.8s %08x %d\n", h->name, (unsigned)h, h->size);
+		h = (hunk_t *)((byte *)h + h->size);
+	}
+	for (c = cache_head.next ; c != &cache_head ; c = c->next)
+		printf ("xipmap: cache:%.16s %08x %d\n", c->name, (unsigned)c, c->size);
+}
+#endif

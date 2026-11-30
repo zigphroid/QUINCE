@@ -153,6 +153,35 @@ transformed vertices were in primitives the layer then dropped whole.
   PB's words are the same. On the board CANNER's demo1 is 29.2 to 28.85
   ms a frame (-1.2%) and e1m1 23.6 to 23.0 (-2.5%); GCC's 24.7 and 19.5.
 
+## M5: the frame's PSRAM reads made fewer
+
+Planned 2026-11-30 (Jacob, all recommendations) from pectinos's XIP
+cache model (#2938): demo1's timed frames miss the XIP cache 12.5 M
+times in PSRAM, about 8 ms a frame in the model's cycles. The misses
+come from the world's BSP walk (42%), the polygons' vertices (23%), the
+alias models (13%), the entities and the particles (`docs/XIPMODEL.md`).
+Each PR sends PB the same words, shows the model's numbers before and
+after, and is timed on the board. The board runs are batched where the
+work allows.
+
+- PR 1: the model in the repo, `make xip-model`: our own QEMU plugin,
+  counting the timed frames only, with the misses by data and by
+  function, and what-ifs with a region in SRAM.
+- PR 2: the hot fields first: `msurface_t`, `entity_t` and
+  `particle_t` reordered, sizes unchanged. A scratch try of
+  `msurface_t` alone cut the read misses 4%.
+- PR 3: slimmer polygons: only xyz kept in PSRAM, the texture and
+  lightmap coordinates made at draw time into SRAM with the load's own
+  float expressions, so the same bits.
+- PR 4: compact nodes and leafs: the bounds as the BSP file's int16s,
+  a node in 32 aligned bytes instead of 52.
+- PR 5: a light point cache: each entity's `RecursiveLightPoint` hit
+  kept while its origin stays put; the light itself still read each
+  frame.
+- Not in M5: the alias models (read in order already, and the bigger
+  lever is PB holding the vertices) and the particles (only SRAM would
+  help, and there isn't room).
+
 ## Later: drawing on the pixelboard
 
 Planned 2026-11-12 (`docs/PB-ASKS.md`; Jacob, all recommendations). PB
