@@ -58,7 +58,10 @@ static void st(uint32_t a) { access_(a, 1); }
 
 static void test_window(void)
 {
-    begin(2, base_args);
+    char *args[] = {"start=20000100", "stop=20000200", "out=build/test_xipmodel"};
+    char line[256];
+    FILE *f;
+    begin(3, args);
     ld(PSRAM_LO);                       /* before the window: warms, not counted */
     CHECK(C[0].n[ACC] == 0 && C[0].n[PRMISS] == 0);
     open_window();
@@ -72,6 +75,30 @@ static void test_window(void)
     CHECK(C[0].n[ACC] == 2 && C[0].n[PRMISS] == 1);
     insn(START);                        /* the window opens once */
     CHECK(!win);
+    /* the files are written when the window closes */
+    f = fopen("build/test_xipmodel.counts", "r");
+    CHECK(f != NULL);
+    if (f) {
+        CHECK(fgets(line, sizeof line, f) && !strncmp(line, "window closed insns ", 20));
+        CHECK(fgets(line, sizeof line, f) && strstr(line, "cache base lines 0 acc 2 fmiss 0 prmiss 1 "));
+        fclose(f);
+    }
+    f = fopen("build/test_xipmodel.lines", "r");
+    CHECK(f != NULL);
+    if (f) {
+        CHECK(fgets(line, sizeof line, f) && !strcmp(line, "11000000 1 0 0\n"));
+        CHECK(fgets(line, sizeof line, f) && !strcmp(line, "11000008 1 1 0\n"));
+        fclose(f);
+    }
+    f = fopen("build/test_xipmodel.pairs", "r");
+    CHECK(f != NULL);
+    if (f) {
+        CHECK(fgets(line, sizeof line, f) && !strcmp(line, "20000100 11000000 1\n"));
+        fclose(f);
+    }
+    remove("build/test_xipmodel.counts");
+    remove("build/test_xipmodel.lines");
+    remove("build/test_xipmodel.pairs");
 }
 
 static void test_lru(void)
