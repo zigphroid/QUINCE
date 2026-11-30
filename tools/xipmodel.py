@@ -33,6 +33,7 @@ import time
 
 TPA = 0x20000000
 FLASH_LO, FLASH_HI = 0x10000000, 0x10400000
+SRAM_LO, SRAM_HI = 0x20000000, 0x20082000
 PSRAM_LO, PSRAM_HI = 0x11000000, 0x11800000
 FILL, WRITEBACK = 70, 56
 # A jld or ld map line: address, symbol, object.
@@ -50,16 +51,18 @@ def obj_key(path):
     return p.rsplit(".", 1)[0]
 
 
-def read_map(lines):
+def read_map(lines, sram=False):
     """[(addr, name, object)] of a map's flash symbols, sorted; mapping
-    symbols ($t, $d) and local labels left out."""
+    symbols ($t, $d) and local labels left out. With sram, its SRAM
+    symbols too: the kernel's SRAM code, which sits above the program."""
     syms = []
     for line in lines:
         m = MAP_LINE.match(line.strip())
         if not m:
             continue
         a, name = int(m.group(1), 16), m.group(2)
-        if FLASH_LO <= a < FLASH_HI and not name.startswith(("$", ".")):
+        here = FLASH_LO <= a < FLASH_HI or (sram and SRAM_LO <= a < SRAM_HI)
+        if here and not name.startswith(("$", ".")):
             syms.append((a & ~1, name, obj_key(m.group(3))))
     syms.sort()
     return syms
@@ -154,11 +157,14 @@ class Functions:
         table); kernel: [(addr, name, object)] (SIMMER's map)."""
         self.p = sorted((TPA + s, n.split(":")[-1]) for n, s, _ in program)
         self.ps = [a for a, _ in self.p]
+        # The program's code ends at its last function's end; the kernel's
+        # SRAM code (SIMMER's memcpy, the console's) is above it.
+        self.end = max((TPA + s + size for _, s, size in program), default=TPA)
         self.k = kernel
         self.ks = [a for a, _, _ in kernel]
 
     def name(self, pc):
-        if pc >= TPA:
+        if TPA <= pc < self.end:
             i = bisect.bisect_right(self.ps, pc) - 1
             return self.p[i][1] if i >= 0 else "?"
         i = bisect.bisect_right(self.ks, pc) - 1
@@ -264,6 +270,21 @@ def sha(path):
         return hashlib.sha256(f.read()).hexdigest()
 
 
+def run_key(jam_sha, demo):
+    """What jar.sha256 holds: the .JAM and the demo the last run had. The
+    regions' addresses are that run's, so a what-if can take them only
+    for the same .JAM and the same demo (a demo loads its own map)."""
+    return "%s %s" % (jam_sha, demo.upper())
+
+
+def needs_first_run(stamp, key):
+    """Whether --sram needs a run first, for where the data sits."""
+    if not os.path.exists(stamp):
+        return True
+    with open(stamp) as f:
+        return f.read() != key
+
+
 def simmer_run(args, work, plugin_arg):
     sys.path.insert(0, os.path.join(args.root, "tools"))
     import simdrive
@@ -306,10 +327,10 @@ def cmd_run(args):
             "start=%x" % fns.address("qbench_frames_begin"),
             "stop=%x" % fns.address("CL_FinishTimeDemo")]
     stamp = os.path.join(args.work, "jar.sha256")
-    want = sha(args.jam)
-    if args.sram and not (os.path.exists(stamp) and open(stamp).read() == want):
-        # The regions' addresses are the last run's of the same .JAM: the
-        # pool and the hunk give the same addresses every run.
+    want = run_key(sha(args.jam), args.demo)
+    if args.sram and needs_first_run(stamp, want):
+        # The regions' addresses are the last run's of the same .JAM and
+        # demo: the pool and the hunk give the same addresses every run.
         print("xipmodel: a first run, for where the data sits")
         simmer_run(args, args.work, args.plugin + "," + ",".join(base))
         open(stamp, "w").write(want)
@@ -335,7 +356,7 @@ def cmd_report(args):
     console = text("console.log")
     m = re.search(r"timedemo: (\d+) frames", console)
     with open(os.path.join(args.root, "build", "sim", "pectinos.map")) as f:
-        kernel = read_map(f)
+        kernel = read_map(f, sram=True)
     fns = Functions(jam_functions(args.root, args.jam), kernel)
     sys.stdout.write(report(text("q.counts"), text("q.lines"), text("q.pairs"),
                             Regions(read_regions(console)), fns, int(m.group(1)) if m else 0,

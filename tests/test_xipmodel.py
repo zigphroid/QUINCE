@@ -10,6 +10,8 @@ import unittest
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import xipmodel as xm  # noqa: E402
 
+BUILD = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "build")
+
 SIM_MAP = """\
 0x10000100  task_switch  build/sim/kernel/task/task.o
 0x10000140  task_yield   build/sim/kernel/task/task.o
@@ -17,6 +19,7 @@ SIM_MAP = """\
 0x100001c0  $t           build/sim/kernel/task/task.o
 0x10000200  last         build/sim/kernel/lib/string.o
 0x20000000  sram_thing   build/sim/kernel/lib/string.o
+0x20060000  memcpy       build/sim/kernel/lib/string.jo
 """
 BOARD_MAP = """\
 0x10004000  task_yield   build/kern-canner/kernel/task/task.jo
@@ -102,7 +105,7 @@ class Report(unittest.TestCase):
     def fns(self):
         return xm.Functions([("gl_rsurf.c:R_RecursiveWorldNode", 0x100, 0x100),
                              ("gl_mesh.c:GL_DrawAliasFrame", 0x200, 0x10)],
-                            xm.read_map(SIM_MAP.splitlines()))
+                            xm.read_map(SIM_MAP.splitlines(), sram=True))
 
     def test_cost(self):
         c, w = xm.read_counts(self.COUNTS)
@@ -115,9 +118,28 @@ class Report(unittest.TestCase):
         self.assertEqual(f.name(0x20000110), "R_RecursiveWorldNode")
         self.assertEqual(f.name(0x20000204), "GL_DrawAliasFrame")
         self.assertEqual(f.name(0x10000104), "kernel:task_switch")
+        # past the program's last function: the kernel's SRAM code
+        self.assertEqual(f.name(0x2000020c), "GL_DrawAliasFrame")
+        self.assertEqual(f.name(0x20000210), "kernel:sram_thing")
+        self.assertEqual(f.name(0x20060010), "kernel:memcpy")
         self.assertEqual(f.address("GL_DrawAliasFrame"), 0x20000200)
         with self.assertRaises(SystemExit):
             f.address("nope")
+
+    def test_run_key(self):
+        # a what-if takes the regions only from the same .JAM and demo
+        os.makedirs(BUILD, exist_ok=True)
+        path = os.path.join(BUILD, "test_xipmodel.stamp")
+        if os.path.exists(path):
+            os.remove(path)
+        key = xm.run_key("abc", "demo1")
+        self.assertTrue(xm.needs_first_run(path, key))
+        with open(path, "w") as f:
+            f.write(key)
+        self.assertFalse(xm.needs_first_run(path, xm.run_key("abc", "DEMO1")))
+        self.assertTrue(xm.needs_first_run(path, xm.run_key("abc", "DEMO2")))
+        self.assertTrue(xm.needs_first_run(path, xm.run_key("abd", "DEMO1")))
+        os.remove(path)
 
     def test_folds(self):
         r = xm.Regions(xm.read_regions(CONSOLE))
