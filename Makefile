@@ -13,7 +13,7 @@ CANNER     := $(PECTIN_ROOT)/build/host/canner
 VERBUSAGE  := $(PECTIN_ROOT)/build/host/verbusage
 PREFCHECK  := $(PECTIN_ROOT)/build/host/prefcheck
 JARCARD    := $(PECTIN_ROOT)/build/host/jarcard
-MKPAGES    := $(PECTIN_ROOT)/tools/mkpages.py
+MKPAGES    := $(PECTIN_ROOT)/build/host/gen/mkpages
 QEMU       := $(PECTIN_ROOT)/simmer/qemu/bin/qemu-system-arm
 SIMKERNEL  := $(PECTIN_ROOT)/build/sim/pectinos.elf
 PYTHON     ?= python3
@@ -125,24 +125,26 @@ $(CANNER): FORCE
 	@$(MAKE) -s --no-print-directory -C $(PECTIN_ROOT) canner
 $(VERBUSAGE) $(PREFCHECK) $(JARCARD): FORCE
 	@$(MAKE) -s --no-print-directory -C $(PECTIN_ROOT) build/host/$(notdir $@)
+$(MKPAGES): FORCE
+	@$(MAKE) -s --no-print-directory -C $(PECTIN_ROOT) build/host/gen/mkpages
 FORCE:
 
 # CANNER stores the template, the settings and the page without reading
 # them, so the checkout's own tools check them first: verbusage -f refuses
 # a template the shell couldn't parse, prefcheck a settings description,
-# and mkpages.py --check a page COOKBOOK would show wrongly.
+# and mkpages --check a page COOKBOOK would show wrongly.
 $(BUILD)/$(NAME).JAM: $(SRC) $(CORE) $(QUAKE_BOARD) $(wildcard lib/*.h quake/*.h quince/libc/*.h) \
                       $(PAGE) $(VERB) $(PRF) \
-                      $(LIB) $(SDKLIB) $(SDK)/pectin.h $(CANNER) $(VERBUSAGE) $(PREFCHECK) Makefile
+                      $(LIB) $(SDKLIB) $(SDK)/pectin.h $(CANNER) $(VERBUSAGE) $(PREFCHECK) $(MKPAGES) Makefile
 	@mkdir -p $(BUILD)
 	$(VERBUSAGE) -f $(VERB) > /dev/null
 	$(if $(PRF),$(PREFCHECK) $(PRF) > /dev/null)
-	$(PYTHON) $(MKPAGES) --check $(PAGE)
+	$(MKPAGES) --check $(PAGE)
 	$(CANNER) $(QUAKE_INC) -I $(SDK) -I lib $(CANNER_FLAGS) -stack $(STACK) -page $(PAGE) -verb $(VERB) \
 	    $(if $(PRF),-pref $(PRF)) -o $@ $(SRC) $(CORE) $(QUAKE_BOARD) $(LIB) $(SDKLIB)
 
-page-check:
-	$(PYTHON) $(MKPAGES) --check $(PAGE)
+page-check: $(MKPAGES)
+	$(MKPAGES) --check $(PAGE)
 
 # The host suite, under the sanitizers: the check to run after every
 # change. lib/selftest.c's checks are the same ones `QUINCE /SELFTEST`
@@ -431,7 +433,7 @@ GCC_QOBJ  := $(patsubst %.c,$(GCC_DIR)/obj/%.o,$(GCC_QSRC))
 # their symbol tables, so a new one goes cold without a word, less
 # GCC_HOT_KEEP: M_Draw, which SCR_UpdateScreen calls every frame (it
 # returns at once with no menu up; THERMO saw it once in a demo1 run).
-# tools/heat2ld.py writes the list as cold.ld, which the link finds
+# The checkout's heat2ld writes the list as cold.ld, which the link finds
 # before the SDK's empty one (-L, as pectin.mk's pectin_cold_link does).
 # Unlike make heat's cut, every function the demos run stays in SRAM, so
 # GCC's timings stay comparable with the runs before (LOG 2026-11-14).
@@ -445,8 +447,8 @@ gcc: $(BUILD)/gcc/$(NAME).JAM
 $(GCC_DIR)/obj/%.o: %.c $(wildcard lib/*.h quake/*.h quince/libc/*.h) $(SDK)/pectin.h Makefile
 	@mkdir -p $(dir $@)
 	$(CROSS)gcc $(GCC_CFLAGS) -c -o $@ $<
-# One FILE:NAME line a function (heat2ld.py's format); a clone
-# (foo.constprop.0) by its function's name, which heat2ld.py's patterns
+# One FILE:NAME line a function (heat2ld's format); a clone
+# (foo.constprop.0) by its function's name, which heat2ld's patterns
 # cover.
 $(GCC_DIR)/$(NAME).cold: $(patsubst %.c,$(GCC_DIR)/obj/%.o,$(GCC_COLD_SRC)) Makefile
 	@set -e; for o in $(patsubst %.c,$(GCC_DIR)/obj/%.o,$(GCC_COLD_SRC)); do \
@@ -454,8 +456,8 @@ $(GCC_DIR)/$(NAME).cold: $(patsubst %.c,$(GCC_DIR)/obj/%.o,$(GCC_COLD_SRC)) Make
 	        '$$2 ~ /^[tT]$$/ { n = $$3; sub(/\..*/, "", n); if (index(keep, " " n " ") == 0) print f ":" n }'; \
 	done | sort -u > $@
 	@test -s $@ || { echo "error: $@ is empty: GCC_COLD_SRC's objects define no functions"; exit 1; }
-$(GCC_DIR)/cold.ld: $(GCC_DIR)/$(NAME).cold $(PECTIN_ROOT)/tools/heat2ld.py
-	$(PYTHON) $(PECTIN_ROOT)/tools/heat2ld.py --cold $< -o $@
+$(GCC_DIR)/cold.ld: $(GCC_DIR)/$(NAME).cold $(PECTIN_HEAT2LD)
+	$(PECTIN_HEAT2LD) --cold $< -o $@
 $(GCC_DIR)/$(NAME).elf: $(GCC_QOBJ) $(APP_LIBSRC) $(SDK)/app.ld $(GCC_DIR)/cold.ld
 	$(CROSS)gcc $(APP_CFLAGS) -O2 -fno-tree-loop-distribute-patterns -L$(GCC_DIR) $(APP_LDFLAGS) \
 	    -Wl,-Map=$(GCC_DIR)/$(NAME).map -o $@ $(GCC_QOBJ) $(APP_LIBSRC)

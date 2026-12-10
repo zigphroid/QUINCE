@@ -1359,3 +1359,41 @@ batch in the demos' dumps with what drew it and drew them through
   test (it rejects less than PB testing each triangle from its own
   vertices, so it isn't worth a new command); a depth-only first pass
   (twice the pixels on today's PB).
+
+## 2026-12-10: the pin moves to pectinos main (86bd1c6)
+
+`PECTIN_REV` goes from 20978ee to 86bd1c6, pectinos main on 2026-12-10,
+1,398 commits on, so QUINCE can take the SDK's compat layer next
+(`sdk/compat`, COMPAT(3), pectinos#3032, #3036 and #3038) before M5's
+PR 2 (Jacob, 2026-12-10: the pin first, in a PR of its own, then the
+compat move). It also brings CANNER's work since 20978ee (91 commits to
+`apps/canner`). The alternative, moving the pin inside the compat PR,
+was declined: a pin move is measured on its own, so the compat PR's
+numbers are the compat layer's.
+
+- **What had to change.** pectinos rewrote two of the build's tools in C
+  (its stage 4 PRs 2 and 7): `tools/mkpages.py` is now
+  `build/host/gen/mkpages` and `tools/heat2ld.py` is
+  `build/host/gen/heat2ld`. The Makefile builds `mkpages` through the
+  checkout as it does `verbusage`, and the GCC build's cold list goes
+  through `pectin.mk`'s `PECTIN_HEAT2LD`, with the same `--cold LIST -o
+  cold.ld`. No source changes.
+- **Checks.** `make test` (test-quake's demo1, e1m1 and every shareware
+  map, test-builtins, test-float, test-builds), `make`, `make gcc`,
+  `sim-smoke` and `sim-bench` pass at the new pin; e1m1's gate is
+  unchanged (checksum 2403987078, state c8c17318, 164 entities, the same
+  2838601 words sent).
+- **Sizes.** CANNER's `QUINCE.JAM` shrinks 1,040 bytes (349,236 to
+  348,196). GCC's grows 352 (352,940 to 353,292), the SDK's code; its
+  SRAM ends at the same place, 36,600 bytes under what the 16 KB stack
+  leaves (330,248 against 366,848).
+- **SIMMER at the board's pace** (`-icount`, so time is instructions),
+  both pins' builds on the new pin's kernel: CANNER demo1 66.3 to 65.6 ms
+  a frame (-1.1%), e1m1 49.1 to 48.3 (-1.6%); GCC 57.8 and 41.3 at both.
+  So in instructions the new CANNER saves 1 to 2%. demo1's checksum
+  follows the clock (the client's interpolation), so it changes with the
+  time a frame takes; e1m1's doesn't.
+- **On the board:** to come, main's build and this PR's alternated in one
+  boot of PectinOS built at 86bd1c6 (DoomJar's A/B showed the board's
+  timings drift about 1.5% from one session to the next, so only a
+  same-session comparison says anything).
