@@ -7,7 +7,7 @@
  * renderer reads (the screen's size, the palette), and the switches
  * GLQuake expects the video layer to own. No kernel calls, so the host
  * build links it too: the memory is malloc's, the PSRAM pool on the board
- * (quince/qlibc.c).
+ * (sdk/compat's, COMPAT(3)).
  */
 #include "quakedef.h"
 #include "pbgl.h"

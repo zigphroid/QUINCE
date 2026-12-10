@@ -24,6 +24,17 @@
 #define QPSRAM
 #endif
 
+/* rand and srand are lib/qrand.c's (lib/qrand.h says why). */
+#include "qrand.h"
+
+/* make xip-model's build (-DQUINCE_XIPMAP): each malloc'd block is
+ * printed for lib/qxipmap.c's map, by lib/qxipmap.c's wrapper round
+ * compat's malloc. */
+#ifdef QUINCE_XIPMAP
+void *qxipmap_malloc(size_t n);
+#define malloc qxipmap_malloc
+#endif
+
 /* chase.c calls world.c's */
 qboolean SV_RecursiveHullCheck(hull_t *hull, int num, float p1f, float p2f,
                                vec3_t p1, vec3_t p2, trace_t *trace);

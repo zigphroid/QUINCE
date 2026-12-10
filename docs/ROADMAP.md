@@ -167,9 +167,9 @@ work allows.
 - PR 1: the model in the repo, `make xip-model`: our own QEMU plugin,
   counting the timed frames only, with the misses by data and by
   function, and what-ifs with a region in SRAM.
-- Before PR 2 (Jacob, 2026-12-10): the pin moves to pectinos main, then
-  QUINCE's own libc gives way to the SDK's compat layer (`sdk/compat`),
-  each in a PR of its own.
+- Before PR 2 (Jacob, 2026-12-10): the pin moves to pectinos main (#79,
+  done), then QUINCE's own libc gives way to the SDK's compat layer
+  (`sdk/compat`), each in a PR of its own.
 - PR 2: the hot fields first: `msurface_t`, `entity_t` and
   `particle_t` reordered, sizes unchanged. A scratch try of
   `msurface_t` alone cut the read misses 4%.

@@ -8,7 +8,7 @@
  *
  * Paths: Quake builds them with '/', PectinOS takes '\' (FAT's, as DOS),
  * so every path is turned round here before it reaches the kernel.
- * Includes only C library headers (quince/libc/), not pectin.h, because
+ * Includes only C library headers (sdk/compat's), not pectin.h, because
  * quakedef.h's names and pectin.h's meet (net_time): the SDK calls come
  * through quince/qsys.h's wrappers.
  */

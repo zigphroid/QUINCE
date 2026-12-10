@@ -36,7 +36,7 @@ frame to the next. What counts is how many lines a frame touches.
   timedemo, `lib/qxipmap.c` prints where the data sat: each lump of the
   map from the world model's pointers, the hunk's and the model cache's
   blocks (`quake/zone.c`'s `qxipmap_hunk`), the pool's blocks
-  (`quince/qlibc.c`'s malloc) and the PSRAM statics. It is printed after
+  (`lib/qxipmap.c`'s wrapper round compat's malloc) and the PSRAM statics. It is printed after
   the window closes, so it costs the frames nothing. The functions' code
   sits a little apart from the plain build's, and the data where the
   plain build has it.
