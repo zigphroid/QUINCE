@@ -1451,6 +1451,22 @@ numbers are the compat layer's.
   `kernel:memcpy`, the file service's, drop out of the table. compat's
   `FILE` buffer is malloc's, so `malloc`'s own row grows (20 K to 46 K).
   The game's data is where it was.
+- **`quince/QUINCE.HOT`'s rows follow the functions** (review): the
+  board profile's `qlibc.c:` rows are now `string.c:`, `math.c:`,
+  `stdio.c:`, `heap.c:` and `qsys.c:`, and `qrand.c:rand` is
+  `qrand.c:qrand`, so `make heat` keeps `strcpy`, `ceil`,
+  `qsys_ticks_ms` and `qrand` hot as before. compat's `fread` is bigger
+  than QUINCE's and falls under the 64 KB budget (13 samples of 253,066);
+  its helpers have no rows of their own. A new THERMO profile on the
+  board would fix both; the rows will do until one is taken.
+- **What runs through compat's stdio on the board.** demo1's quit writes
+  `id1/config.cfg` with `fopen`, `fprintf` and `fclose`: test-quake and
+  sim-bench now hold it to the same 1,721 bytes (CRC-32 4115384966), the
+  PC's (glibc) and SIMMER's (compat) alike. Saving and loading a game
+  (`fscanf`, `ungetc`) isn't reached on the board until it is played;
+  pectinos's own tests hold compat's against glibc's
+  (`tests/test_compat_file.c`) and on the board (`tests/compat/`). A
+  save-and-load check belongs to the step that makes it reachable.
 - **Alternatives:** keeping QUINCE's libc (smaller, but a second copy of
   what compat now does for every port); building only the parts Quake
   calls from compat's files (compat is one file by design, and CANNER

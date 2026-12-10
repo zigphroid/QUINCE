@@ -66,7 +66,11 @@ QUAKE_BOARD := $(QUAKE_SRC) $(QUAKE_LIB) quince/sys_quince.c quince/qsys.c $(SDK
 # <math.h> and <string.h> are compat's, and compat.c built beside them.
 # quince/libc/ holds only setjmp.h, for GCC's build (it says why).
 QUAKE_INC := -I quince/libc -I $(SDK)/compat/include -I quake -DGLQUAKE
-COMPAT_H  := $(wildcard $(SDK)/compat/include/*.h $(SDK)/compat/include/sys/*.h $(SDK)/compat/lib/*.[ch])
+# COMPAT_H is what a change to compat rebuilds: its own files and the SDK
+# headers they include.
+COMPAT_H  := $(wildcard $(SDK)/compat/include/*.h $(SDK)/compat/include/sys/*.h $(SDK)/compat/lib/*.[ch]) \
+             $(SDK)/math.h $(SDK)/pectin_abi.h $(SDK)/pectin_svc.h \
+             $(PECTIN_ROOT)/kernel/lib/string.h $(PECTIN_ROOT)/kernel/lib/ctype.h
 PAGE   := quince/$(NAME).md
 VERB   := quince/$(NAME).VRB
 # Settings (sdk/README.md, "Settings"): a QUINCE.PRF beside the source, if

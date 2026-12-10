@@ -390,7 +390,7 @@ void Draw_Init (void)
 	int		f, fstep;
 
 	// QUINCE: the scrap and the upload buffers, from the PSRAM pool (malloc
-	// is mem_alloc on the board: quince/qlibc.c) instead of static memory
+	// is compat's heap on mem_alloc on the board) instead of static memory
 	if (!scrap_texels)
 	{
 		scrap_texels = malloc (MAX_SCRAPS * sizeof(*scrap_texels));
