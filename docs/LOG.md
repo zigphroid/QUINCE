@@ -1393,7 +1393,13 @@ numbers are the compat layer's.
   So in instructions the new CANNER saves 1 to 2%. demo1's checksum
   follows the clock (the client's interpolation), so it changes with the
   time a frame takes; e1m1's doesn't.
-- **On the board:** to come, main's build and this PR's alternated in one
-  boot of PectinOS built at 86bd1c6 (DoomJar's A/B showed the board's
-  timings drift about 1.5% from one session to the next, so only a
-  same-session comparison says anything).
+- **On the board** (Jacob, one boot of PectinOS 86bd1c6, main's build and
+  this PR's alternated, two rounds): main ran demo1 at 28.8 and 28.8 ms a
+  frame and e1m1 at 23.0 and 23.0; this PR at 28.4 and 28.5, and 22.6 and
+  22.6: -1.2% and -1.7%, what SIMMER's instructions said. e1m1's gate held
+  in all four runs (checksum 2403987078, state c8c17318, 164 entities,
+  2838601 words). The board is faster than at 20978ee's run (32.6 ms on
+  demo1) from M4 and M5's work since, not the pin. A program left on
+  another burner (GATE, 70,656 bytes at the TPA's bottom) left QUINCE too
+  little span and it refused with `Headspace exceeded.` until it was
+  closed; QUINCE needs the whole 384,768.
