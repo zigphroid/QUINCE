@@ -77,7 +77,8 @@ if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
 fi
 
 # What `make` needs from pectinos (a host cc builds them).
-make -C "$root" canner build/host/verbusage build/host/prefcheck build/host/jarcard >&2
+make -C "$root" canner build/host/verbusage build/host/prefcheck build/host/jarcard \
+  build/host/gen/mkpages build/host/gen/heat2ld >&2
 echo "session-start: PECTIN_ROOT=$root ($(git -C "$root" rev-parse --short HEAD)), CANNER built" >&2
 
 # A 32-bit C library, for `make test-quake`'s PC build of Quake (-m32: it
