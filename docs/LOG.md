@@ -1363,29 +1363,32 @@ batch in the demos' dumps with what drew it and drew them through
 ## 2026-12-10: the pin moves to pectinos main (86bd1c6)
 
 `PECTIN_REV` goes from 20978ee to 86bd1c6, pectinos main on 2026-12-10,
-1,398 commits on, so QUINCE can take the SDK's compat layer next
+808 commits on (1,398 with merges), so QUINCE can take the SDK's compat layer next
 (`sdk/compat`, COMPAT(3), pectinos#3032, #3036 and #3038) before M5's
 PR 2 (Jacob, 2026-12-10: the pin first, in a PR of its own, then the
 compat move). It also brings CANNER's work since 20978ee (91 commits to
-`apps/canner`). The alternative, moving the pin inside the compat PR,
+`apps/canner`). It replaces the pin to PectinOS 1.2 that 2026-11-18's
+entry planned: `v1.2` sits on a release branch, not on main, and the SDK
+here is at VERSION 74, so the board needs PectinOS built at the pin. The alternative, moving the pin inside the compat PR,
 was declined: a pin move is measured on its own, so the compat PR's
 numbers are the compat layer's.
 
 - **What had to change.** pectinos rewrote two of the build's tools in C
   (its stage 4 PRs 2 and 7): `tools/mkpages.py` is now
   `build/host/gen/mkpages` and `tools/heat2ld.py` is
-  `build/host/gen/heat2ld`. The Makefile builds `mkpages` through the
-  checkout as it does `verbusage`, and the GCC build's cold list goes
-  through `pectin.mk`'s `PECTIN_HEAT2LD`, with the same `--cold LIST -o
-  cold.ld`. No source changes.
+  `build/host/gen/heat2ld`. The Makefile builds both through the checkout
+  as it does `verbusage` (`PECTIN_HEAT2LD` set before `pectin.mk`, so it
+  is our `PECTIN_ROOT`'s), and heat2ld writes the same `cold.ld` from the
+  same `--cold LIST` but for its header line. No source changes.
 - **Checks.** `make test` (test-quake's demo1, e1m1 and every shareware
   map, test-builtins, test-float, test-builds), `make`, `make gcc`,
   `sim-smoke` and `sim-bench` pass at the new pin; e1m1's gate is
   unchanged (checksum 2403987078, state c8c17318, 164 entities, the same
   2838601 words sent).
 - **Sizes.** CANNER's `QUINCE.JAM` shrinks 1,040 bytes (349,236 to
-  348,196). GCC's grows 352 (352,940 to 353,292), the SDK's code; its
-  SRAM ends at the same place, 36,600 bytes under what the 16 KB stack
+  348,196). GCC's grows 352 (352,940 to 353,292): the cold segment now
+  ends on 1 KB (`sdk/app.ld`). The SDK's code adds 136 bytes of `.text`,
+  absorbed by the code's 1 KB end, so SRAM ends at the same place, 36,600 bytes under what the 16 KB stack
   leaves (330,248 against 366,848).
 - **SIMMER at the board's pace** (`-icount`, so time is instructions),
   both pins' builds on the new pin's kernel: CANNER demo1 66.3 to 65.6 ms

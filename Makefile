@@ -125,8 +125,8 @@ $(CANNER): FORCE
 	@$(MAKE) -s --no-print-directory -C $(PECTIN_ROOT) canner
 $(VERBUSAGE) $(PREFCHECK) $(JARCARD): FORCE
 	@$(MAKE) -s --no-print-directory -C $(PECTIN_ROOT) build/host/$(notdir $@)
-$(MKPAGES): FORCE
-	@$(MAKE) -s --no-print-directory -C $(PECTIN_ROOT) build/host/gen/mkpages
+$(MKPAGES) $(PECTIN_HEAT2LD): FORCE
+	@$(MAKE) -s --no-print-directory -C $(PECTIN_ROOT) build/host/gen/$(notdir $@)
 FORCE:
 
 # CANNER stores the template, the settings and the page without reading
@@ -420,6 +420,9 @@ $(BUILD)/heat/$(NAME).JAM: $(BUILD)/heat/$(NAME).cold $(BUILD)/$(NAME).JAM
 # every rule after it (#12): the same directory today, but not if SDK is
 # pointed elsewhere, and a path compared as a string sees the difference.
 QUINCE_PECTIN_ROOT := $(PECTIN_ROOT)
+# heat2ld from our PECTIN_ROOT too, built there (pectin.mk's own would be
+# $(SDK)/..'s, while its rule ran in ours once PECTIN_ROOT is put back).
+PECTIN_HEAT2LD := $(PECTIN_ROOT)/build/host/gen/heat2ld
 include $(SDK)/pectin.mk
 PECTIN_ROOT := $(QUINCE_PECTIN_ROOT)
 GCC_DIR   := $(BUILD)/gcc/$(NAME)
