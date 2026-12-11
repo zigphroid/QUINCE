@@ -1444,6 +1444,11 @@ numbers are the compat layer's.
   both; GCC 57.8 to 57.2 (-1.0%), 41.3 at both. demo1 reads the demo with
   `fread` each frame: QUINCE's fread went to the kernel for every read,
   compat's `FILE` reads 4 KB at a time.
+- **On the board** (Jacob, 2026-12-10, one boot, main 8aa00ab and this
+  build in turn, two rounds, every other burner idle): demo1 28.5 to 27.3
+  ms a frame (-4%) in both rounds, e1m1 22.6 at both. e1m1's gate held in
+  all four runs and demo1 ran 969 frames in each. The 6,128 bytes spare
+  were enough: no `Headspace exceeded.`, the hunk 5,888 KB each start.
 - **make xip-model**, before and after: 1,799 to 1,782 M instructions in
   the timed frames, PSRAM read misses 12.45 to 12.26 M, flash misses 1.65
   to 1.39 M, 8.13 to 7.93 ms a frame in the model's cycles. The kernel
