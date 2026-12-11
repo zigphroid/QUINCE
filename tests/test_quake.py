@@ -22,6 +22,7 @@ import re
 import struct
 import subprocess
 import sys
+import zlib
 
 DEMO1_FRAMES = 969
 # 300 server frames of e1m1 from the start, this build's renderer:
@@ -55,6 +56,9 @@ PLAY_ALL, PLAY_LAST_CRC = "641e154e", "290e4c6a"
 # PB3D_S_ALPHA_TEST), or the console goes to PB as white quads.
 FIRST_STATE_BITS = 0x0080 | 0x0020
 MAPS = ["START"] + ["E1M%d" % i for i in range(1, 9)]
+# demo1's quit writes id1/config.cfg; SIMMER's, through compat's FILE,
+# must be the same bytes (tools/simbench.py's CONFIG_CFG, LOG 2026-12-10).
+CONFIG_CFG = (1721, 4115384966)   # size, CRC-32
 
 
 def run(exe, base, *words, env=None):
@@ -138,10 +142,21 @@ def main():
     exe, base = sys.argv[1], sys.argv[2]
     pbplay = sys.argv[3] if len(sys.argv) > 3 else None
     failed = 0
+    cfg = os.path.join(base, "id1", "config.cfg")
+    if os.path.exists(cfg):
+        os.remove(cfg)   # demo1 writes it afresh
     demo = run(exe, base, "timedemo", "DEMO1")
     m = re.search(r"^timedemo: (\d+) frames", demo, re.M)
     if not m or int(m.group(1)) != DEMO1_FRAMES:
         print("FAIL: demo1 ran %s frames, want %d" % (m and m.group(1), DEMO1_FRAMES))
+        failed += 1
+    got = None
+    if os.path.exists(cfg):
+        with open(cfg, "rb") as f:
+            data = f.read()
+        got = (len(data), zlib.crc32(data))
+    if got != CONFIG_CFG:
+        print("FAIL: demo1 wrote config.cfg as %s (size, CRC-32), want %s" % (got, CONFIG_CFG))
         failed += 1
     dump = os.path.join(os.path.dirname(os.path.abspath(exe)), "demo1.pb")
     fixed = run(exe, base, "timedemo", "DEMO1", env=dict(os.environ, QUINCE_PBDUMP=dump))

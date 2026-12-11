@@ -7,7 +7,8 @@
  * come from the world model's pointers and counts (gl_model.c's
  * Mod_LoadBrushModel), so each lump is named; the hunk's blocks and the
  * model cache's come from zone.c (qxipmap_hunk, QUINCE:), and the pool's
- * from quince/qlibc.c's malloc, which prints each as it goes. A later
+ * from qxipmap_malloc below, which lib/qproto.h puts in place of id's
+ * mallocs, and which prints each as it goes. A later
  * line wins where two overlap, so the named lumps come after the hunk's
  * blocks that hold them. Printed after the window closes, so the prints
  * cost the timed frames nothing. */
@@ -21,6 +22,16 @@ extern particle_t *particles;   /* r_part.c */
 extern int r_numparticles;
 extern unsigned char d_15to8table[65536];   /* lib/qvid.c */
 void qxipmap_hunk(void);        /* zone.c */
+
+/* The real malloc, compat's (COMPAT(3)), here only: lib/qproto.h made
+ * malloc this function's name for every Quake file. */
+#undef malloc
+void *qxipmap_malloc(size_t n)
+{
+	void *p = malloc(n);
+	printf("xipmap: malloc %08x %u\n", (unsigned)p, (unsigned)n);
+	return p;
+}
 
 static void region(const char *name, const void *p, unsigned n)
 {

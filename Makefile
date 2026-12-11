@@ -60,10 +60,17 @@ QUAKE_SRC := $(addprefix quake/,cd_null.c chase.c cl_demo.c cl_input.c cl_main.c
     sv_user.c view.c wad.c world.c zone.c gl_draw.c gl_mesh.c gl_model.c \
     gl_refrag.c gl_rlight.c gl_rmain.c gl_rmisc.c gl_rsurf.c gl_screen.c gl_warp.c)
 QUAKE_LIB := lib/qvid.c lib/qbench.c lib/qrand.c
-QUAKE_BOARD := $(QUAKE_SRC) $(QUAKE_LIB) quince/sys_quince.c quince/qlibc.c
-# quince/libc/ first: id's files include <stdio.h> and the rest, which
-# PectinOS hasn't got as such (quince/libc/stdio.h says why).
-QUAKE_INC := -I quince/libc -I quake -DGLQUAKE
+QUAKE_BOARD := $(QUAKE_SRC) $(QUAKE_LIB) quince/sys_quince.c quince/qsys.c $(SDK)/compat/compat.c
+# id's files include <stdio.h>, <stdlib.h> and the rest: the SDK's
+# compat layer (sdk/compat, COMPAT(3)), its headers before the SDK's own so
+# <math.h> and <string.h> are compat's, and compat.c built beside them.
+# quince/libc/ holds only setjmp.h, for GCC's build (it says why).
+QUAKE_INC := -I quince/libc -I $(SDK)/compat/include -I quake -DGLQUAKE
+# COMPAT_H is what a change to compat rebuilds: its own files and the SDK
+# headers they include.
+COMPAT_H  := $(wildcard $(SDK)/compat/include/*.h $(SDK)/compat/include/sys/*.h $(SDK)/compat/lib/*.[ch]) \
+             $(SDK)/math.h $(SDK)/pectin_abi.h $(SDK)/pectin_svc.h \
+             $(PECTIN_ROOT)/kernel/lib/string.h $(PECTIN_ROOT)/kernel/lib/ctype.h
 PAGE   := quince/$(NAME).md
 VERB   := quince/$(NAME).VRB
 # Settings (sdk/README.md, "Settings"): a QUINCE.PRF beside the source, if
@@ -133,7 +140,7 @@ FORCE:
 # them, so the checkout's own tools check them first: verbusage -f refuses
 # a template the shell couldn't parse, prefcheck a settings description,
 # and mkpages --check a page COOKBOOK would show wrongly.
-$(BUILD)/$(NAME).JAM: $(SRC) $(CORE) $(QUAKE_BOARD) $(wildcard lib/*.h quake/*.h quince/libc/*.h) \
+$(BUILD)/$(NAME).JAM: $(SRC) $(CORE) $(QUAKE_BOARD) $(wildcard lib/*.h quake/*.h quince/*.h quince/libc/*.h) $(COMPAT_H) \
                       $(PAGE) $(VERB) $(PRF) \
                       $(LIB) $(SDKLIB) $(SDK)/pectin.h $(CANNER) $(VERBUSAGE) $(PREFCHECK) $(MKPAGES) Makefile
 	@mkdir -p $(BUILD)
@@ -162,7 +169,7 @@ test: $(BUILD)/test_quince $(BUILD)/test_pbmodel $(BUILD)/test_xipmodel test-qua
 	$(BUILD)/test_pbmodel $(BUILD)/pbmodel/scene.png
 
 # make heat and make gcc are only built by hand otherwise, so a source
-# left out of GCC_QSRC, a double function quince/libc/ lacks, or a heat
+# left out of GCC_QSRC, a double function compat's <math.h> lacks, or a heat
 # cut that no longer builds would wait for the next board comparison to
 # show (#11). A heat file that names functions gone from the build only
 # warns: heat.py's warnings say which, and the cut still builds. Built
@@ -194,22 +201,23 @@ test-trigraphs:
 # the whole program as assembly, and tools/floatcheck.py fails if a
 # function tests/float_hot.txt names calls softfp's double helpers or a
 # double math.h function more often than the list allows.
-test-float: $(SRC) $(CORE) $(QUAKE_BOARD) $(wildcard lib/*.h quake/*.h quince/libc/*.h) \
+test-float: $(SRC) $(CORE) $(QUAKE_BOARD) $(wildcard lib/*.h quake/*.h quince/*.h quince/libc/*.h) $(COMPAT_H) \
             tests/float_hot.txt tools/floatcheck.py $(CANNER) Makefile
 	@mkdir -p $(BUILD)
 	$(CANNER) $(QUAKE_INC) -I $(SDK) -I lib $(CANNER_FLAGS) -S \
 	    $(SRC) $(CORE) $(QUAKE_BOARD) $(LIB) $(SDKLIB) > $(BUILD)/quince.s
 	$(PYTHON) tools/floatcheck.py $(BUILD)/quince.s tests/float_hot.txt
 
-# quince/libc/math.h's FPU built-ins (M3, LOG 2026-11-12): CANNER compiles
-# tests/fpu_builtins.c through it, with the SDK's math.c beside it as in
+# <math.h>'s FPU built-ins (M3, LOG 2026-11-12; compat's <math.h> since
+# 2026-12-10, which is the SDK's with its built-ins under __arm__): CANNER
+# compiles tests/fpu_builtins.c through it, with the SDK's math.c beside it as in
 # the real build, and any q_ function that calls sqrtf, fabsf, floorf,
 # ceilf or __builtin_roundf (lib/pb3d.c's) instead of making the
 # instruction fails it. The state and checksum can't catch that: math.c's
 # sqrtf is correctly rounded too, only slower.
-test-builtins: tests/fpu_builtins.c quince/libc/math.h $(CANNER) Makefile
+test-builtins: tests/fpu_builtins.c $(SDK)/compat/include/math.h $(SDK)/math.h $(CANNER) Makefile
 	@mkdir -p $(BUILD)
-	$(CANNER) -I quince/libc -I $(SDK) -S tests/fpu_builtins.c $(filter %/math.c %/softfp.c,$(LIB)) \
+	$(CANNER) -I $(SDK)/compat/include -I $(SDK) -S tests/fpu_builtins.c $(filter %/math.c %/softfp.c,$(LIB)) \
 	    > $(BUILD)/fpu_builtins.s
 	@awk '/^[A-Za-z_][A-Za-z0-9_.]*:$$/ { fn = substr($$1, 1, length($$1) - 1) } \
 	    fn ~ /^q_/ && /\tb(l|\.w)?\t/ { print "test-builtins: FAIL: " fn " calls " $$2; bad = 1 } \
@@ -263,7 +271,7 @@ $(BUILD)/pbplay: tests/pbplay.c tests/png.c tests/png.h $(PBMODEL) $(PBMODEL_H) 
 # linked ahead of -lm, so sinf and the rest give the board's last bit too
 # (but asin, which only mirrors call, and ceil, from QuakeC's builtin and
 # gl_model.c's surface extents: exact, so glibc's can't differ; the board
-# takes both from qlibc.c).
+# takes both from compat's math.c).
 # -fno-builtin keeps GCC from swapping those calls for its own, as the
 # board's -ffreestanding does: without it a sin and a cos of one angle
 # became a call to glibc's sincos (AngleVectors and seven others).
@@ -366,7 +374,7 @@ $(XIP_DIR)/xipmodel.so: tools/xipmodel.c Makefile
 	$(HOSTCC) -std=c11 -O2 -g -Wall -Wextra -Werror -fPIC -shared -I $(QEMU_PLUGIN_H) \
 	    $$(pkg-config --cflags glib-2.0) -o $@ tools/xipmodel.c $$(pkg-config --libs glib-2.0) \
 	    $$(test "$$(uname -s)" = Darwin && echo -Wl,-undefined,dynamic_lookup)
-$(XIP_DIR)/$(NAME).JAM: $(SRC) $(CORE) $(QUAKE_BOARD) lib/qxipmap.c $(wildcard lib/*.h quake/*.h quince/libc/*.h) \
+$(XIP_DIR)/$(NAME).JAM: $(SRC) $(CORE) $(QUAKE_BOARD) lib/qxipmap.c $(wildcard lib/*.h quake/*.h quince/*.h quince/libc/*.h) $(COMPAT_H) \
                         $(PAGE) $(VERB) $(PRF) $(LIB) $(SDKLIB) $(SDK)/pectin.h $(CANNER) Makefile
 	@mkdir -p $(dir $@)
 	$(CANNER) $(QUAKE_INC) -DQUINCE_XIPMAP -I $(SDK) -I lib $(CANNER_FLAGS) -stack $(STACK) -page $(PAGE) \
@@ -408,8 +416,8 @@ $(BUILD)/heat/$(NAME).JAM: $(BUILD)/heat/$(NAME).cold $(BUILD)/$(NAME).JAM
 # route ($(SDK)/pectin.mk: its flags, its library and its link), to see
 # what CANNER's code costs. Not pectin.mk's pectin_app itself, which
 # builds every source with one set of flags, the SDK's -I first: QUINCE's
-# files need quince/libc/ first, as CANNER's build has it, or <math.h> is
-# the SDK's, which hasn't got ceil or asin, and an undeclared double
+# files need compat's headers first, as CANNER's build has it, or
+# <math.h> is the SDK's, which hasn't got ceil or asin, and an undeclared double
 # function is a call returning int (C89's implicit declaration; the
 # -Werror below makes that an error). GCC's other warnings are off (-w):
 # id's 1996 C sets off hundreds, and CANNER's build is the checked one.
@@ -447,7 +455,7 @@ GCC_CFLAGS := $(APP_ARCH) -std=gnu99 -ffreestanding -nostdlib -O2 -g -w \
               -ffunction-sections -fdata-sections -ffp-contract=off -fno-math-errno \
               -fno-tree-loop-distribute-patterns $(QUAKE_INC) -I lib -I $(SDK)
 gcc: $(BUILD)/gcc/$(NAME).JAM
-$(GCC_DIR)/obj/%.o: %.c $(wildcard lib/*.h quake/*.h quince/libc/*.h) $(SDK)/pectin.h Makefile
+$(GCC_DIR)/obj/%.o: %.c $(wildcard lib/*.h quake/*.h quince/*.h quince/libc/*.h) $(COMPAT_H) $(SDK)/pectin.h Makefile
 	@mkdir -p $(dir $@)
 	$(CROSS)gcc $(GCC_CFLAGS) -c -o $@ $<
 # One FILE:NAME line a function (heat2ld's format); a clone

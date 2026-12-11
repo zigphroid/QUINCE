@@ -175,7 +175,7 @@ you only for what needs a person.
 | `quince/QUINCE.VRB` | its argument template (what the shell accepts) |
 | `quince/QUINCE.md` | its COOKBOOK page (`COOKBOOK QUINCE` on the board) |
 | `quince/sys_quince.c` | Quake's system layer on the board: files, the clock, the hunk, `/TIMEDEMO` and `/SERVER` |
-| `quince/qlibc.c`, `quince/libc/` | the C library pieces Quake needs that the SDK hasn't got (`FILE`, `sprintf`, `malloc` on `mem_alloc`) |
+| `quince/qsys.c` | the wrappers round `pectin.h` that Quake's side calls; Quake's C library itself (`FILE`, `sprintf`, `malloc`) is pectinos's compat layer, `sdk/compat` (COMPAT(3)) |
 | `quake/` | id Software's Quake source, GPL, with QUINCE's changes marked `QUINCE:` (`quake/README.md`) |
 | `lib/` | the part worth testing: no kernel calls, so it builds on the host too |
 | `lib/pbgl.c`, `lib/GL/` | the GL layer under GLQuake's renderer: it writes the pixelboard's 3D commands (`lib/pb3d.h`, `lib/pb3d.c`), counted and not yet drawn |

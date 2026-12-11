@@ -356,8 +356,8 @@ void Con_DebugLog(char *file, char *fmt, ...)
     static char data[1024];
     int fd;
     
-#ifndef QUINCE_BOARD	// QUINCE: no -condebug log on the board: PectinOS's open() takes no
-			// O_ flags or mode (quince/libc/fcntl.h); M1 needs no log there
+#ifndef QUINCE_BOARD	// QUINCE: no -condebug log on the board: M1 needs none there, and
+			// it would write the card every line (compat's open() could append)
     va_start(argptr, fmt);
     vsprintf(data, fmt, argptr);
     va_end(argptr);

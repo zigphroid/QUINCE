@@ -14,6 +14,7 @@ import os
 import re
 import shutil
 import sys
+import zlib
 
 DEMO1_FRAMES = 969
 MAPS = ["START"] + ["E1M%d" % i for i in range(1, 9)]
@@ -30,6 +31,10 @@ SERVER_CHECKSUM = 2403987078   # of every word: the same commands, word for word
 # since M3 the PC rounds floats as the M33 does, so these match exactly
 # too, and a difference is a bug in one build (LOG 2026-11-12).
 SERVER_STATE = "c8c17318, bits 1de00068, 164 entities"
+# demo1's quit writes id1/config.cfg through compat's buffered FILE
+# (fopen "w", fprintf, fclose; LOG 2026-12-10). The PC's, made by glibc in
+# make test-quake, is these bytes too.
+CONFIG_CFG = (1721, 4115384966)   # size, CRC-32
 
 
 def main():
@@ -107,6 +112,21 @@ def main():
             print("sim-bench: FAILED: %s" % e, file=sys.stderr)
             print(e.out[-3000:] if e.out else sim.tail(), file=sys.stderr)
             return 1
+    cfg = os.path.join(args.work, "CONFIG.CFG")
+    if os.path.exists(cfg):
+        os.remove(cfg)
+    simdrive.subprocess.run([jarcard, card, "get", "\\LARDER\\QUINCE\\ID1\\CONFIG.CFG", cfg],
+                            stdout=simdrive.subprocess.DEVNULL)
+    got = None
+    if os.path.exists(cfg):
+        with open(cfg, "rb") as f:
+            data = f.read()
+        got = (len(data), zlib.crc32(data))
+    if got != CONFIG_CFG:
+        print("FAIL: config.cfg is %s (size, CRC-32), want %s, as the PC's" % (got, CONFIG_CFG))
+        failed += 1
+    else:
+        print("sim-bench: config.cfg written as the PC writes it")
     if failed:
         return 1
     print("sim-bench: Quake ran on SIMMER")

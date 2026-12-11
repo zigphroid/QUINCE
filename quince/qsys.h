@@ -4,7 +4,7 @@
  * pectin.h's file, memory and clock calls are static inlines (each one a
  * single kernel call, sdk/pectin.h), and a file that includes quakedef.h
  * can't include pectin.h too: some names are in both (net_time). So
- * quince/qlibc.c, which includes pectin.h, wraps the ones needed here.
+ * quince/qsys.c, which includes pectin.h, wraps the ones needed here.
  */
 #ifndef QUINCE_QSYS_H
 #define QUINCE_QSYS_H

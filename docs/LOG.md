@@ -1406,3 +1406,76 @@ numbers are the compat layer's.
   another burner (GATE, 70,656 bytes at the TPA's bottom) left QUINCE too
   little span and it refused with `Headspace exceeded.` until it was
   closed; QUINCE needs the whole 384,768.
+
+## 2026-12-10: Quake's C library is pectinos's compat layer
+
+- **Decision:** id's files take their C library from pectinos's
+  `sdk/compat` (COMPAT(3)) now, not QUINCE's own. `quince/qlibc.c`'s
+  string, stdlib, math and stdio pieces and `quince/libc/`'s headers are
+  gone; what's left of qlibc.c is `quince/qsys.c`, the `qsys_*` wrappers,
+  still the one file of Quake's side that includes `pectin.h`.
+  `quince/libc/` keeps only `setjmp.h`, for GCC's build (compat has none:
+  `<setjmp.h>` is CANNER's own). Planned with Jacob (2026-12-10: the pin
+  first, #79, then this, before M5 PR 2).
+- **rand.** compat defines `rand` and `srand`, as the PC's libc does, and
+  QUINCE needs `lib/qrand.c`'s on both so the server benchmark's choices
+  match. So `lib/qrand.h` (from `lib/qproto.h`, which quakedef.h already
+  includes last) makes id's calls `qrand` and `qsrand`, on the board and
+  the PC alike; the PC no longer counts on its own definition winning
+  over libc's.
+- **make xip-model's malloc hook** moves to a wrapper: under
+  `QUINCE_XIPMAP`, `lib/qproto.h` makes id's `malloc` `qxipmap_malloc`,
+  which `lib/qxipmap.c` defines round compat's and prints, as the old
+  malloc did.
+- **Checks.** `make test` (test-quake's demo1, e1m1 and every shareware
+  map, test-builtins now through compat's `<math.h>`, test-float,
+  test-builds), `make`, `make gcc`, `sim-smoke` and `sim-bench` pass;
+  e1m1's gate is unchanged (checksum 2403987078, state c8c17318, 164
+  entities).
+- **Cost: 5.5 KB of the program area.** CANNER's `QUINCE.JAM` grows
+  6,432 bytes (348,196 to 354,628): compat's scanf engine (`fscanf`, for
+  a saved game, about 1,000 instructions), `open`'s path handling, its heap and
+  its buffered stdio, against QUINCE's minimal ones. Its jar and .bss end
+  at 360,720 against 355,192, so what the 16 KB stack leaves spare goes
+  from 11,656 bytes to 6,128. GCC's build grows 7,404 (353,292 to
+  360,696), 30,112 bytes spare against 36,600.
+- **SIMMER at the board's pace**, the pin's build (main, 8aa00ab) and
+  this one: CANNER demo1 65.6 to 64.9 ms a frame (-1.1%), e1m1 48.3 at
+  both; GCC 57.8 to 57.2 (-1.0%), 41.3 at both. demo1 reads the demo with
+  `fread` each frame: QUINCE's fread went to the kernel for every read,
+  compat's `FILE` reads 4 KB at a time.
+- **On the board** (Jacob, 2026-12-10, one boot, main 8aa00ab and this
+  build in turn, two rounds, every other burner idle): demo1 28.5 to 27.3
+  ms a frame (-4%) in both rounds, e1m1 22.6 at both. e1m1's gate held in
+  all four runs and demo1 ran 969 frames in each. The 6,128 bytes spare
+  were enough: no `Headspace exceeded.`, the hunk 5,888 KB each start.
+- **make xip-model**, before and after: 1,799 to 1,782 M instructions in
+  the timed frames, PSRAM read misses 12.45 to 12.26 M, flash misses 1.65
+  to 1.39 M, 8.13 to 7.93 ms a frame in the model's cycles. The kernel
+  heap's read misses fall from 334 K to 138 K: `kernel:find` and
+  `kernel:memcpy`, the file service's, drop out of the table. compat's
+  `FILE` buffer is malloc's, so `malloc`'s own row grows (20 K to 46 K).
+  The game's data is where it was.
+- **`quince/QUINCE.HOT`'s rows follow the functions** (review): the
+  board profile's `qlibc.c:` rows are now `string.c:`, `math.c:`,
+  `stdio.c:`, `heap.c:` and `qsys.c:`, and `qrand.c:rand` is
+  `qrand.c:qrand`, so `make heat` keeps `strcpy`, `ceil`,
+  `qsys_ticks_ms` and `qrand` hot as before. compat's `fread` is bigger
+  than QUINCE's and falls under the 64 KB budget (13 samples of 253,066);
+  its helpers have no rows of their own. A new THERMO profile on the
+  board would fix both; the rows will do until one is taken.
+- **What runs through compat's stdio on the board.** demo1's quit writes
+  `id1/config.cfg` with `fopen`, `fprintf` and `fclose`: test-quake and
+  sim-bench now hold it to the same 1,721 bytes (CRC-32 4115384966), the
+  PC's (glibc) and SIMMER's (compat) alike. Saving and loading a game
+  (`fscanf`, `ungetc`) isn't reached on the board until it is played;
+  pectinos's own tests hold compat's against glibc's
+  (`tests/test_compat_file.c`) and on the board (`tests/compat/`). A
+  save-and-load check belongs to the step that makes it reachable.
+- **Alternatives:** keeping QUINCE's libc (smaller, but a second copy of
+  what compat now does for every port); building only the parts Quake
+  calls from compat's files (compat is one file by design, and CANNER
+  already drops what isn't called); moving compat's cold parts (scanf,
+  `open`) to PSRAM in the plain build (a cold list for it, which only
+  `make heat` and `make gcc` have today: kept for when the room is
+  needed).

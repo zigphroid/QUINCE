@@ -36,7 +36,7 @@ frame to the next. What counts is how many lines a frame touches.
   timedemo, `lib/qxipmap.c` prints where the data sat: each lump of the
   map from the world model's pointers, the hunk's and the model cache's
   blocks (`quake/zone.c`'s `qxipmap_hunk`), the pool's blocks
-  (`quince/qlibc.c`'s malloc) and the PSRAM statics. It is printed after
+  (`lib/qxipmap.c`'s wrapper round compat's malloc) and the PSRAM statics. It is printed after
   the window closes, so it costs the frames nothing. The functions' code
   sits a little apart from the plain build's, and the data where the
   plain build has it.
@@ -70,9 +70,10 @@ what-if. The report is `build/xipmodel/report.txt`.
 - **`polygons`** is the hunk's unnamed blocks: mostly the world's
   `glpoly_t`s, which `gl_rsurf.c` allocates one per surface. **`alias-models`**
   is the model cache. **`kernel heap`** is PSRAM below the hunk: QUINCE's
-  `.pbss` statics and the kernel's own blocks.
+  `.pbss` statics and the kernel's own blocks. Compat's `FILE`s and their
+  4 KB buffers are `malloc` blocks, in its row.
 - **A what-if is an upper bound.** It costs the SRAM the report names,
-  and CANNER's build has about 15 KB to spare. It says which data is
+  and CANNER's build has about 6 KB to spare (LOG 2026-12-10). It says which data is
   worth making smaller or touching less, not what to move.
 - **Compare within one pin.** The kernel's layout moves the flash
   misses, and the client's interpolation follows the clock, so SIMMER's
